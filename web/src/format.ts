@@ -49,3 +49,6 @@ export function formatClock(seconds: number): string {
 
 /** Groups of four are much easier to compare by eye. */
 export const addressGroups = (a: string) => a.match(/.{1,4}/g) ?? []
+
+/** What was pasted into an address field, without the spaces and line breaks that copying often adds. */
+export const cleanAddress = (text: string) => text.replace(/\s+/g, '')

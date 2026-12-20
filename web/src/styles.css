@@ -235,7 +235,7 @@ select { width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; border: 2px sol
 .panic button { flex: 0 1 auto; }
 .guardian-note { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line-soft); }
 .split .guardian-note h2 { margin-top: 0; font-size: var(--text-lg); }
-.guardian-note .address { margin-bottom: 0.75rem; }
+.guardian-note .address-row { margin-bottom: 0.75rem; }
 .guardian-note form { margin-top: 1rem; }
 .change { margin-top: 2rem; }
 .split .send-side section + section h2 { margin-top: 2.5rem; }
@@ -304,3 +304,5 @@ select { width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; border: 2px sol
 .site-footer a { display: inline-block; min-height: 0; padding: 0.4rem 0; text-underline-offset: 3px; color: #fff; font-weight: 600; }
 .site-footer a:hover { text-decoration: underline; }
 .room li.target { outline: 3px solid var(--mint); outline-offset: 0.75rem; border-radius: 0.25rem; }
+.address-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+button.copy { min-height: 2.75rem; padding: 0.35rem 0.9rem; font-size: 0.9rem; }

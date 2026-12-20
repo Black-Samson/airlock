@@ -1,7 +1,7 @@
 import { StrKey } from '@stellar/stellar-sdk'
 import { useState, type FormEvent } from 'react'
 import type { Contact, Rules } from '../airlock'
-import { formatAmount } from '../format'
+import { cleanAddress, formatAmount } from '../format'
 import { lookAlikeSign } from '../risk'
 import { AddressText } from './AddressText'
 import { ContactList } from './ContactList'
@@ -38,7 +38,7 @@ export function ContactsPage({ me, rules, contacts, names, busy, lookAlike, onAd
     )
   }
 
-  const address = text.trim()
+  const address = cleanAddress(text)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setImitates(null)

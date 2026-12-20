@@ -2,6 +2,8 @@ import { StrKey } from '@stellar/stellar-sdk'
 import { useState, type FormEvent } from 'react'
 import { guardianLink } from '../path'
 import { AddressText } from './AddressText'
+import { CopyButton } from './CopyButton'
+import { cleanAddress } from '../format'
 
 interface Props {
   me: string
@@ -14,32 +16,21 @@ interface Props {
 export function GuardianNote({ me, guardian, busy, onAdd }: Props) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
-  const [copied, setCopied] = useState(false)
 
   if (guardian) {
-    const copy = async () => {
-      try {
-        await navigator.clipboard.writeText(guardianLink(me))
-        setCopied(true)
-      } catch {
-        prompt('Copy this link and send it to your guardian:', guardianLink(me))
-      }
-    }
     return (
       <section className="guardian-note">
         <h2>Your guardian</h2>
         <AddressText address={guardian} />
         <p>They can stop or approve your payments from their own device. Send them this link once.</p>
-        <button className="second" onClick={copy}>
-          {copied ? 'Link copied' : 'Copy link for guardian'}
-        </button>
+        <CopyButton text={guardianLink(me)} label="Copy link for guardian" className="second" />
       </section>
     )
   }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const address = text.trim()
+    const address = cleanAddress(text)
     if (!StrKey.isValidEd25519PublicKey(address)) {
       return setError('This is not a full Stellar address. It should start with G and have 56 characters.')
     }

@@ -2,7 +2,7 @@ import { StrKey } from '@stellar/stellar-sdk'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Check, Contact, Rules } from '../airlock'
 import { explainError } from '../errors'
-import { formatAmount, parseAmount } from '../format'
+import { cleanAddress, formatAmount, parseAmount } from '../format'
 import { describePath } from '../path'
 import { holdSeconds, isBlocked } from '../risk'
 import { AddressText } from './AddressText'
@@ -40,7 +40,7 @@ export function SendForm({ me, balance, rules, busy, contacts, names, check, onS
   const [tried, setTried] = useState(false)
   const [answer, setAnswer] = useState<{ key: string; check?: Check; error?: string } | null>(null)
 
-  const to = toText.trim()
+  const to = cleanAddress(toText)
   const amount = parseAmount(amountText)
   const toError = addressProblem(to, me)
   const amountError = amountProblem(amount, balance)

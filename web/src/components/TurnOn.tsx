@@ -1,7 +1,7 @@
 import { StrKey } from '@stellar/stellar-sdk'
 import { useState, type FormEvent } from 'react'
 import type { Rules } from '../airlock'
-import { formatWait } from '../format'
+import { cleanAddress, formatWait } from '../format'
 
 const DAY = 86_400n
 const XLM = 10_000_000n
@@ -31,7 +31,7 @@ export function TurnOn({ me, busy, onTurnOn }: Props) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const address = guardian.trim()
+    const address = cleanAddress(guardian)
     if (address && !StrKey.isValidEd25519PublicKey(address)) {
       return setError('This is not a full Stellar address. It should start with G and have 56 characters.')
     }

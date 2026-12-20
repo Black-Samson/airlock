@@ -5,6 +5,7 @@ import { prefersReducedMotion, useNow } from '../hooks'
 import { paymentLink, type GuardianTarget } from '../path'
 import { AddressText } from './AddressText'
 import { Chamber, Ring, type Exit } from './Chamber'
+import { CopyButton } from './CopyButton'
 
 const EXIT_MS = 1100
 
@@ -41,7 +42,6 @@ export function WaitingChamber({
   const now = useNow()
   const [leaving, setLeaving] = useState<{ id: bigint | 'all'; exit: Exit } | null>(null)
   const [approving, setApproving] = useState<bigint | null>(null)
-  const [copied, setCopied] = useState<bigint | null>(null)
   const aimed = useRef(false)
 
   // Coming from an alert: show that payment, and open the approve question. Cancelling still takes a press.
@@ -67,14 +67,6 @@ export function WaitingChamber({
     setApproving(null)
   }
 
-  const copy = async (p: Waiting) => {
-    try {
-      await navigator.clipboard.writeText(paymentLink(p.id))
-      setCopied(p.id)
-    } catch {
-      prompt('Copy this link and send it to the receiver:', paymentLink(p.id))
-    }
-  }
 
   const open = leaving ? (leaving.exit === 'cancelled' ? 'inner' : 'outer') : undefined
   return (
@@ -149,9 +141,7 @@ export function WaitingChamber({
                       </button>
                     )}
                     {!over && role === 'owner' && p.confirmable && (
-                      <button className="second" onClick={() => copy(p)}>
-                        {copied === p.id ? 'Link copied' : 'Copy link for receiver'}
-                      </button>
+                      <CopyButton text={paymentLink(p.id)} label="Copy link for receiver" className="second" />
                     )}
                   </div>
                 )}

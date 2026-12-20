@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressGroups, formatAmount, formatBalance, formatWait, parseAmount } from './format'
+import { addressGroups, cleanAddress, formatAmount, formatBalance, formatWait, parseAmount } from './format'
 import { contractFailure, explainError } from './errors'
 
 describe('amounts', () => {
@@ -54,5 +54,13 @@ describe('errors', () => {
     expect(say(5)).toMatch(/already left or was cancelled/)
     expect(say(6)).toBe('The wait isn’t over yet.')
     expect(say(7)).toBe('Only the sender or their guardian can do this.')
+  })
+})
+
+describe('pasted addresses', () => {
+  const A = 'GCB3YYP6QZBAEF44XL7WJLXCMPEFVUHH5GMYN75K775ES45DGQQBMVM2'
+  it('drops the spaces and line breaks that copying adds', () => {
+    expect(cleanAddress(` ${addressGroups(A).join(' ')}\n`)).toBe(A)
+    expect(cleanAddress('GCB3 YYP6\r\nQZBA\tEF44')).toBe('GCB3YYP6QZBAEF44')
   })
 })

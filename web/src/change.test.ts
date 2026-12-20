@@ -35,3 +35,8 @@ it('reads the payment and action from an alert button', () => {
   expect(parseGuardianTarget(`#/guardian/${A}/9/cancel`)).toEqual({ id: 9n, action: 'cancel' })
   expect(parseGuardianTarget(`#/guardian/${A}`)).toBeNull()
 })
+
+it('reads links and addresses pasted with spaces or line breaks', () => {
+  expect(parseGuardianLink(`https://airlock.example/#/guardian/${A.slice(0, 20)}\n${A.slice(20)}`)).toBe(A)
+  expect(parseGuardianLink(A.match(/.{1,4}/g)!.join(' '))).toBe(A)
+})

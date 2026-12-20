@@ -58,12 +58,12 @@ const GUARDIAN_LINK = /^(?:\S*#\/guardian\/)?(G[A-Z2-7]{55})(?:\/(\d{1,18})\/(ca
 
 /** Accepts a whole guardian link or just the owner's address. */
 export function parseGuardianLink(text: string): string | null {
-  return GUARDIAN_LINK.exec(text.trim())?.[1] ?? null
+  return GUARDIAN_LINK.exec(text.replace(/\s+/g, ''))?.[1] ?? null
 }
 
 /** The payment and action in a guardian link from an alert, if any. */
 export function parseGuardianTarget(text: string): GuardianTarget | null {
-  const match = GUARDIAN_LINK.exec(text.trim())
+  const match = GUARDIAN_LINK.exec(text.replace(/\s+/g, ''))
   return match?.[2] ? { id: BigInt(match[2]), action: match[3] as GuardianAction } : null
 }
 
@@ -71,6 +71,6 @@ export const paymentLink = (id: bigint) => `${location.origin}${location.pathnam
 
 /** Accepts a whole payment link or just its number. */
 export function parsePaymentLink(text: string): bigint | null {
-  const match = /^(?:\S*#\/receive\/)?(\d{1,18})$/.exec(text.trim())
+  const match = /^(?:\S*#\/receive\/)?(\d{1,18})$/.exec(text.replace(/\s+/g, ''))
   return match ? BigInt(match[1]) : null
 }

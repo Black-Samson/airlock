@@ -7,10 +7,14 @@ type Ending = 'cancel' | 'confirm' | 'timeout'
 type Step = 'outside' | 'entering' | 'waiting' | Ending
 
 const TICK = 100
-/** One round takes about 7 seconds: in, wait, and out. */
-const STEP_MS = { outside: 1000, entering: 1000, waiting: 2600, ending: 2400 }
-/** After the visitor picks an ending, it stays on screen this long before the loop goes on. */
-const CHOICE_MS = 4500
+/**
+ * One round takes 12 seconds: a 1 s gap, the coin goes in (2 s), waits (4 s), leaves (2 s), and the result
+ * stays (3 s). Each caption stays at least 3 s: the first covers the gap and the way in, the last the way out
+ * and the result.
+ */
+const STEP_MS = { outside: 1000, entering: 2000, waiting: 4000, ending: 5000 }
+/** After the visitor picks an ending, it stays on screen as long as a played one. */
+const CHOICE_MS = STEP_MS.ending
 
 interface Story {
   amount: number
@@ -41,6 +45,8 @@ const RING: Record<Ending, [string, string]> = {
   timeout: ['Wait over', 'Paid by itself'],
 }
 
+const OUTCOME: Record<Ending, string> = { cancel: 'You cancel', confirm: 'The receiver confirms', timeout: 'The wait runs out' }
+
 const isEnding = (s: Step): s is Ending => s in CAPTION
 
 /**
@@ -67,6 +73,13 @@ export function ChamberDemo() {
   const choose = (ending: Ending) => {
     setStep(ending)
     setChosen(true)
+  }
+  /** Shows one of the three stories: from the start when playing, as a still picture when paused. */
+  const jump = (index: number) => {
+    setRound((r) => r - (r % STORIES.length) + index + STORIES.length) // a new number, so the coin appears anew
+    setUsed(paused ? 0.35 : 0)
+    setStep(paused ? 'waiting' : 'outside')
+    setChosen(false)
   }
   const toggle = () => {
     if (paused && ended) next() // start the next story at once instead of waiting on an old result
@@ -103,11 +116,9 @@ export function ChamberDemo() {
   const mayConfirm = waiting && story.canConfirm
   const caption = ended
     ? CAPTION[step]
-    : step === 'outside'
-      ? `You send ${story.amount} XLM.`
-      : step === 'entering'
-        ? 'The payment goes into the airlock.'
-        : story.canConfirm
+    : step === 'outside' || step === 'entering'
+      ? `You send ${story.amount} XLM. It goes into the airlock.`
+      : story.canConfirm
           ? 'It waits here. Nobody has the money yet.'
           : 'It waits here, and the receiver cannot skip it.'
 
@@ -135,6 +146,31 @@ export function ChamberDemo() {
           <strong>{story.amount}</strong> XLM
         </div>
       </div>
+      <div className="demo-controls">
+        <div className="demo-dots" role="group" aria-label="Endings">
+          {STORIES.map((s, i) => (
+            <button
+              key={s.ending}
+              type="button"
+              className="dot"
+              aria-label={`Show ending ${i + 1} of ${STORIES.length}: ${OUTCOME[s.ending]}`}
+              aria-current={i === round % STORIES.length ? 'true' : undefined}
+              onClick={() => jump(i)}
+            />
+          ))}
+        </div>
+        <button
+          className="quiet demo-play"
+          type="button"
+          onClick={toggle}
+          aria-label={paused ? 'Play the example' : 'Pause the example'}
+          title={paused ? 'Play' : 'Pause'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {paused ? <path d="M8 5v14l11-7z" /> : <path d="M7 5h4v14H7zM13 5h4v14h-4z" />}
+          </svg>
+        </button>
+      </div>
       <figcaption>{caption}</figcaption>
       {/* aria-disabled keeps keyboard focus on a button when it turns grey. */}
       <div className="demo-buttons">
@@ -143,16 +179,6 @@ export function ChamberDemo() {
         </button>
         <button className="second" aria-disabled={!mayConfirm} onClick={() => mayConfirm && choose('confirm')}>
           Confirm as receiver
-        </button>
-        <button
-          className="quiet demo-play"
-          onClick={toggle}
-          aria-label={paused ? 'Play the example' : 'Pause the example'}
-          title={paused ? 'Play' : 'Pause'}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {paused ? <path d="M8 5v14l11-7z" /> : <path d="M7 5h4v14H7zM13 5h4v14h-4z" />}
-          </svg>
         </button>
       </div>
       <p className="hint">An example. No payment is made.</p>

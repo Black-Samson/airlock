@@ -41,6 +41,13 @@ export function describePath(
   return { title: `${title} — new address`, detail: cancel }
 }
 
+export const guardianLink = (owner: string) => `${location.origin}${location.pathname}#/guardian/${owner}`
+
+/** Accepts a whole guardian link or just the owner's address. */
+export function parseGuardianLink(text: string): string | null {
+  return /^(?:\S*#\/guardian\/)?(G[A-Z2-7]{55})$/.exec(text.trim())?.[1] ?? null
+}
+
 export const paymentLink = (id: bigint) => `${location.origin}${location.pathname}#/receive/${id}`
 
 /** Accepts a whole payment link or just its number. */

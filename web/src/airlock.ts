@@ -40,6 +40,17 @@ export interface Contact {
   /** When it became, or becomes, trusted (seconds). */
   since: number
 }
+/** A weaker setting, or another guardian, that takes effect after 24 hours. */
+export interface PendingChange extends Account {
+  effective_at: bigint
+}
+/** Everything about one owner's protection. */
+export interface Protection {
+  account: Account | null
+  waiting: Waiting[]
+  contacts: Contact[]
+  change: PendingChange | null
+}
 /** Everything known about a payment before it is sent. */
 export interface Check {
   quote: Quote
@@ -54,7 +65,12 @@ interface AirlockMethods {
   send: Call<{ owner: string; token: string; to: string; amount: bigint; min_delay: bigint }, Result<bigint>>
   release: Call<{ id: bigint }, Result<void>>
   confirm: Call<{ id: bigint }, Result<void>>
+  approve: Call<{ id: bigint }, Result<void>>
   cancel: Call<{ caller: string; id: bigint }, Result<void>>
+  cancel_all: Call<{ caller: string; owner: string }, Result<number>>
+  propose_change: Call<{ owner: string; rules: Rules; guardian?: string }, Result<bigint>>
+  cancel_change: Call<{ caller: string; owner: string }, Result<void>>
+  get_change: Call<{ owner: string }, PendingChange | null | undefined>
   get_account: Call<{ owner: string }, Account | null | undefined>
   get_transfer: Call<{ id: bigint }, Transfer | null | undefined>
   get_pending: Call<{ owner: string }, bigint[]>
@@ -78,6 +94,39 @@ const openClient = (wallet?: Wallet) =>
     signTransaction: wallet?.signTransaction,
   })
 
+type Client = Awaited<ReturnType<typeof openClient>>
+
+async function readContacts(client: Client, owner: string): Promise<Contact[]> {
+  const all = await read(client.get_contacts({ owner }))
+  return [...all].map(([address, since]) => ({ address, since: Number(since) }))
+}
+
+async function readWaiting(client: Client, owner: string): Promise<Waiting[]> {
+  const ids = await read(client.get_pending({ owner }))
+  const all = await Promise.all(ids.map(async (id) => ({ id, t: await read(client.get_transfer({ id })) })))
+  const receivers = [...new Set(all.flatMap(({ t }) => (t ? [t.to] : [])))]
+  const left = new Map(
+    await Promise.all(
+      receivers.map(async (to) => [to, (await read(client.confirm_left({ owner, to }))).unwrap()] as const),
+    ),
+  )
+  return all.flatMap(({ id, t }) => (t ? [{ ...t, id, confirmable: canConfirm(t, left.get(t.to) ?? 0n) }] : []))
+}
+
+async function readProtection(client: Client, owner: string): Promise<Protection> {
+  const account = (await read(client.get_account({ owner }))) ?? null
+  if (!account) return { account, waiting: [], contacts: [], change: null }
+  const [waiting, contacts, change] = await Promise.all([
+    readWaiting(client, owner),
+    readContacts(client, owner),
+    read(client.get_change({ owner })),
+  ])
+  return { account, waiting, contacts, change: change ?? null }
+}
+
+/** Looks up someone's protection without a wallet. All of it is public on the blockchain. */
+export const findProtection = async (owner: string) => readProtection(await openClient(), owner)
+
 /** Looks up one payment. Needs no wallet, so a receiver can see it before connecting. */
 export async function findPayment(id: bigint): Promise<Waiting | null> {
   const client = await openClient()
@@ -100,16 +149,14 @@ export async function connectAirlock(wallet: Wallet) {
     const contact = since > 0n && Number(since) <= Date.now() / 1000
     return { wait: Number(wait.unwrap()), contact, confirmLeft: left.unwrap() }
   }
-  const contacts = async (): Promise<Contact[]> =>
-    [...(await read(client.get_contacts({ owner: me })))].map(([address, since]) => ({ address, since: Number(since) }))
-
   return {
-    contacts,
+    protection: () => readProtection(client, me),
     addContact: (contact: string) => write(client.add_contact({ owner: me, contact })),
-    removeContact: (contact: string) => write(client.remove_contact({ caller: me, owner: me, contact })),
+    /** The owner can remove a contact, and so can their guardian. */
+    removeContact: (contact: string, owner = me) => write(client.remove_contact({ caller: me, owner, contact })),
     /** The address this one imitates, if any. Throws when the history cannot be read. */
     lookAlike: async (address: string) => {
-      const [list, payments] = await Promise.all([contacts(), loadPayments(me)])
+      const [list, payments] = await Promise.all([readContacts(client, me), loadPayments(me)])
       return findLookAlike(address, [me, ...list.map((c) => c.address), ...payments.map((p) => p.to)])
     },
     /** Asks the contract how the payment will go, and looks for warning signs. */
@@ -117,25 +164,13 @@ export async function connectAirlock(wallet: Wallet) {
       const quoted = await quote(to, amount)
       if (quoted.wait === 0) return { quote: quoted, signs: [] } // trusted contact, within the limit
       try {
-        const [list, payments, used] = await Promise.all([contacts(), loadPayments(me), firstUsed(to)])
+        const [list, payments, used] = await Promise.all([readContacts(client, me), loadPayments(me), firstUsed(to)])
         const known = [me, ...list.map((c) => c.address)]
         return { quote: quoted, signs: assessRisk({ to, amount, now: Date.now() / 1000, firstUsed: used, payments, known }) }
       } catch (e) {
         console.error(e)
         return { quote: quoted, signs: [CHECK_FAILED] }
       }
-    },
-    account: async () => (await read(client.get_account({ owner: me }))) ?? null,
-    waiting: async (): Promise<Waiting[]> => {
-      const ids = await read(client.get_pending({ owner: me }))
-      const all = await Promise.all(ids.map(async (id) => ({ id, t: await read(client.get_transfer({ id })) })))
-      const receivers = [...new Set(all.flatMap(({ t }) => (t ? [t.to] : [])))]
-      const left = new Map(
-        await Promise.all(
-          receivers.map(async (to) => [to, (await read(client.confirm_left({ owner: me, to }))).unwrap()] as const),
-        ),
-      )
-      return all.flatMap(({ id, t }) => (t ? [{ ...t, id, confirmable: canConfirm(t, left.get(t.to) ?? 0n) }] : []))
     },
     setup: (rules: Rules, guardian?: string) => write(client.setup({ owner: me, rules, guardian })),
     /** `hold` is the shortest wait in seconds that the risk check asks for, or 0. */
@@ -144,6 +179,12 @@ export async function connectAirlock(wallet: Wallet) {
     release: (id: bigint) => write(client.release({ id })),
     confirm: (id: bigint) => write(client.confirm({ id })),
     cancel: (id: bigint) => write(client.cancel({ caller: me, id })),
+    /** Panic button: every waiting payment goes back to the owner. */
+    cancelAll: (owner = me) => write(client.cancel_all({ caller: me, owner })),
+    /** Only works for accounts without a guardian: changing one takes 24 hours. */
+    addGuardian: (rules: Rules, guardian: string) => write(client.propose_change({ owner: me, rules, guardian })),
+    approve: (id: bigint) => write(client.approve({ id })),
+    vetoChange: (owner: string) => write(client.cancel_change({ caller: me, owner })),
   }
 }
 export type AirlockApi = Awaited<ReturnType<typeof connectAirlock>>

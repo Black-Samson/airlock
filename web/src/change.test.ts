@@ -1,0 +1,29 @@
+import { expect, it } from 'vitest'
+import { describeChange } from './change'
+import { parseGuardianLink } from './path'
+
+const A = 'GDJDLONTBAMVJCEIZSAM7RZ3C5ORKA6SX4QR6UVQRUFN35N3SBSKN6CZ'
+const rules = {
+  contact_limit: 10n ** 9n,
+  small_limit: 10n ** 9n,
+  small_delay: 600n,
+  large_delay: 86_400n,
+  confirm_limit: 10n ** 9n,
+  confirm_total: 2n * 10n ** 9n,
+}
+
+it('lists only what a change would do, in plain words', () => {
+  const next = { rules: { ...rules, small_delay: 120n, confirm_limit: 0n }, guardian: undefined, effective_at: 1n }
+  expect(describeChange({ rules, guardian: A }, next)).toEqual([
+    { what: 'Guardian', from: A, to: 'nobody' },
+    { what: 'Wait for a new address', from: '10 minutes', to: '2 minutes' },
+    { what: 'One receiver can confirm per day', from: '100 XLM', to: '0 XLM' },
+  ])
+  expect(describeChange({ rules, guardian: null }, { rules, guardian: undefined, effective_at: 1n })).toEqual([])
+})
+
+it('reads guardian links', () => {
+  expect(parseGuardianLink(` https://airlock.example/#/guardian/${A} `)).toBe(A)
+  expect(parseGuardianLink(A)).toBe(A)
+  for (const bad of ['', 'G123', `#/receive/${A}`, `${A}X`]) expect(parseGuardianLink(bad)).toBeNull()
+})

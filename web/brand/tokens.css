@@ -1,0 +1,23 @@
+/* Airlock colours and type. Contrast ratios are listed in BRAND.md. */
+:root {
+  --ink: #0b2545;
+  --ink-soft: #3d5369;
+  --page: #f2f6f8;
+  --surface: #ffffff;
+  --line: #6b7f93;
+  --line-soft: #cfdae2;
+  --go: #0f766e;
+  --go-dark: #0a5a54;
+  --wait: #7a4300;
+  --wait-bg: #fff1d6;
+  --stop: #b42318;
+  --stop-dark: #8c1b12;
+  --stop-bg: #fdecea;
+  --mint: #7fe3d4;
+
+  --font: 'Atkinson Hyperlegible Next Variable', Verdana, sans-serif;
+  --text: 1.125rem; /* 18px: never go smaller */
+  --text-lg: 1.375rem;
+  --text-xl: 1.875rem;
+  --text-2xl: 2.5rem;
+}

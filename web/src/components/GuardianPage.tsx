@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { findProtection, type AirlockApi, type Protection } from '../airlock'
-import { describeChange } from '../change'
-import { TELEGRAM_BOT } from '../config'
+import { TELEGRAM_BOT, WATCHER_URL } from '../config'
 import { explainError } from '../errors'
 import { formatAmount, formatWait } from '../format'
 import { useNow } from '../hooks'
@@ -9,6 +8,8 @@ import { parseGuardianLink } from '../path'
 import { AddressText } from './AddressText'
 import { ConnectButtons } from './ConnectButtons'
 import { ContactList } from './ContactList'
+import { Differences } from './Differences'
+import { PushAlerts } from './PushAlerts'
 import { WaitingChamber } from './WaitingChamber'
 
 const REMEMBER = 'airlock.guarding'
@@ -125,20 +126,11 @@ export function GuardianPage({ owner, me, api, busy, run, onExtension, onPractic
           <p className="path">They want to change their protection</p>
           <p>
             {untilChange > 0
-              ? `It starts in ${formatWait(untilChange)}, unless you stop it.`
-              : 'It can start at any moment, unless you stop it.'}{' '}
+              ? `They can apply it in ${formatWait(untilChange)}, unless you stop it.`
+              : 'They can apply it now, unless you stop it.'}{' '}
             If they did not ask for this themselves, stop it and call them.
           </p>
-          <dl className="differences">
-            {describeChange(account!, change).map((d) => (
-              <div key={d.what}>
-                <dt>{d.what}</dt>
-                <dd>
-                  {d.from === me ? 'You' : d.from} <span aria-label="becomes">→</span> {d.to}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <Differences account={account!} change={change} me={me} />
           <button
             className="stop"
             disabled={busy}
@@ -184,6 +176,7 @@ export function GuardianPage({ owner, me, api, busy, run, onExtension, onPractic
           <section>
             <h2>You protect</h2>
             <AddressText address={owner} />
+            {WATCHER_URL && <PushAlerts owner={owner} />}
             {TELEGRAM_BOT && (
               <p>
                 <a href={`https://t.me/${TELEGRAM_BOT}?start=${owner}`} target="_blank" rel="noreferrer">

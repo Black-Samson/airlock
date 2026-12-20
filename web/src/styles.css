@@ -241,3 +241,6 @@ select { width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; border: 2px sol
 footer p { max-width: 48rem; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0 2rem; margin: 0; padding: 0; list-style: none; }
 .footer-links a { display: inline-block; padding-block: 0.6rem; }
+.change h2 { font-size: var(--text-lg); }
+.change .buttons { margin-top: 1.25rem; }
+.alerts { margin-block: 1rem 1.5rem; }

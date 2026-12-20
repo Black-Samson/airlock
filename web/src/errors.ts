@@ -7,6 +7,7 @@ const CONTRACT_ERRORS: Record<number, string> = {
   5: 'That payment has already gone through or been cancelled.',
   6: 'The wait is not over yet. Try again in a few seconds.',
   7: 'Only the owner or their guardian can do that.',
+  9: 'That change is no longer waiting. It was stopped or already applied.',
   10: 'You have 50 payments waiting, which is the limit. Cancel or release one first.',
   11: 'Enter an amount above 0.',
   14: 'This payment cannot be confirmed early. It will go through when the wait is over.',

@@ -241,6 +241,7 @@ export function App() {
             me={session.wallet.address}
             api={session.api}
             account={data.account}
+            change={data.change}
             balance={data.balance ?? 0n}
             waiting={data.waiting}
             contacts={data.contacts}

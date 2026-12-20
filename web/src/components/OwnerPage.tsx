@@ -1,5 +1,6 @@
-import type { Account, AirlockApi, Contact, Waiting } from '../airlock'
+import type { Account, AirlockApi, Contact, PendingChange, Waiting } from '../airlock'
 import { formatAmount } from '../format'
+import { ChangeNote } from './ChangeNote'
 import { GuardianNote } from './GuardianNote'
 import { SendForm } from './SendForm'
 import { TurnOn } from './TurnOn'
@@ -9,6 +10,7 @@ interface Props {
   me: string
   api: AirlockApi
   account: Account | null
+  change: PendingChange | null
   balance: bigint
   waiting: Waiting[]
   contacts: Contact[]
@@ -18,7 +20,7 @@ interface Props {
   refresh: () => Promise<void>
 }
 
-export function OwnerPage({ me, api, account, balance, waiting, contacts, names, busy, run, refresh }: Props) {
+export function OwnerPage({ me, api, account, change, balance, waiting, contacts, names, busy, run, refresh }: Props) {
   if (!account) {
     return (
       <TurnOn
@@ -90,5 +92,25 @@ export function OwnerPage({ me, api, account, balance, waiting, contacts, names,
     </div>
   )
   // On a phone the columns stack, and cancelling is more urgent than sending.
-  return <div className="split owner">{waiting.length > 0 ? [chamber, form] : [form, chamber]}</div>
+  return (
+    <>
+      {change && (
+        <ChangeNote
+          me={me}
+          account={account}
+          change={change}
+          busy={busy}
+          onApply={async () => {
+            await run('Applying the change…', 'Applied. Your protection is now weaker.', () => api.applyChange())
+            await refresh()
+          }}
+          onDrop={async () => {
+            await run('Dropping the change…', 'Dropped. Your protection stays as it was.', () => api.vetoChange(me))
+            await refresh()
+          }}
+        />
+      )}
+      <div className="split owner">{waiting.length > 0 ? [chamber, form] : [form, chamber]}</div>
+    </>
+  )
 }

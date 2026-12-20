@@ -69,6 +69,7 @@ interface AirlockMethods {
   cancel: Call<{ caller: string; id: bigint }, Result<void>>
   cancel_all: Call<{ caller: string; owner: string }, Result<number>>
   propose_change: Call<{ owner: string; rules: Rules; guardian?: string }, Result<bigint>>
+  apply_change: Call<{ owner: string }, Result<void>>
   cancel_change: Call<{ caller: string; owner: string }, Result<void>>
   get_change: Call<{ owner: string }, PendingChange | null | undefined>
   get_account: Call<{ owner: string }, Account | null | undefined>
@@ -184,6 +185,9 @@ export async function connectAirlock(wallet: Wallet) {
     /** Only works for accounts without a guardian: changing one takes 24 hours. */
     addGuardian: (rules: Rules, guardian: string) => write(client.propose_change({ owner: me, rules, guardian })),
     approve: (id: bigint) => write(client.approve({ id })),
+    /** Makes the owner's own waiting change take effect, once its 24 hours are over. */
+    applyChange: () => write(client.apply_change({ owner: me })),
+    /** The owner or their guardian drops a waiting change. */
     vetoChange: (owner: string) => write(client.cancel_change({ caller: me, owner })),
   }
 }

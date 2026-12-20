@@ -9,3 +9,5 @@ export const EXPLORER_TX = 'https://stellar.expert/explorer/testnet/tx/'
 export const CONTRACT_ID: string = import.meta.env.VITE_CONTRACT_ID ?? ''
 /** Testnet XLM, through its built-in token contract. */
 export const TOKEN_ID = Asset.native().contractId(NETWORK)
+/** Name of the Telegram bot that alerts guardians (see the watcher folder), or empty when there is none. */
+export const TELEGRAM_BOT: string = import.meta.env.VITE_TELEGRAM_BOT ?? ''

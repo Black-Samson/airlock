@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { findProtection, type AirlockApi, type Protection } from '../airlock'
 import { describeChange } from '../change'
+import { TELEGRAM_BOT } from '../config'
 import { explainError } from '../errors'
 import { formatAmount, formatWait } from '../format'
 import { useNow } from '../hooks'
@@ -183,6 +184,14 @@ export function GuardianPage({ owner, me, api, busy, run, onExtension, onPractic
           <section>
             <h2>You protect</h2>
             <AddressText address={owner} />
+            {TELEGRAM_BOT && (
+              <p>
+                <a href={`https://t.me/${TELEGRAM_BOT}?start=${owner}`} target="_blank" rel="noreferrer">
+                  Get alerts on Telegram
+                </a>{' '}
+                when a payment is waiting. Press Start there.
+              </p>
+            )}
           </section>
 
           <section>

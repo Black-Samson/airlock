@@ -41,7 +41,8 @@ Anyone sending money on Stellar, from a browser, in any country:
 | Web app: send (shows which way a payment will go), waiting payments, cancel, release, receiver page with confirm | 🟡 Works on testnet with a practice account; run it locally (below). Connecting the Varial (Freighter) wallet is written but not tested yet |
 | Web app: trusted contacts (add, remove, 24-hour countdown) | 🟡 Works on testnet. An instant payment to a contact after the 24 hours is covered by unit tests, not yet tried in the app |
 | Risk check: look-alike address, never-used or new account, unusual amount | ✅ Works on testnet, in the web app ([details](#risk-check)) |
-| Web app: guardian page, panic button, changing rules | ⏳ Planned (the contract already supports them) |
+| Web app: guardian page (cancel, approve, stop a weaker setting, remove contacts) and panic button | ✅ Works on testnet |
+| Web app: changing rules, changing or removing the guardian | ⏳ Planned (the contract already supports them; adding a first guardian works) |
 | Telegram guardian alerts + auto-release keeper | ⏳ Planned |
 | Modes: Parent / Business / Trader | ⏳ Planned |
 
@@ -114,6 +115,8 @@ npm install
 cp .env.example .env   # the public testnet contract ID, no secrets
 npm run dev            # then open http://localhost:5173
 ```
+
+To try the guardian, open `#/guardian` in a private window: it gets its own practice account.
 
 Choose "Try it with a practice account" to test without a wallet: it makes a throwaway testnet account with free XLM in your browser. `npm test` runs the web tests.
 

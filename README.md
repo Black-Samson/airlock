@@ -43,7 +43,8 @@ Anyone sending money on Stellar, from a browser, in any country:
 | Risk check: look-alike address, never-used or new account, unusual amount | ✅ Works on testnet, in the web app ([details](#risk-check)) |
 | Web app: guardian page (cancel, approve, stop a weaker setting, remove contacts) and panic button | ✅ Works on testnet |
 | Web app: changing rules, changing or removing the guardian | ⏳ Planned (the contract already supports them; adding a first guardian works) |
-| Telegram guardian alerts + auto-release keeper | ⏳ Planned |
+| Watcher: releases payments when their wait is over | 🟡 Works on testnet, 14 unit tests with the alerts. Only while someone runs it; not hosted yet (below) |
+| Watcher: Telegram alerts for guardians (payments, new contacts, weaker settings) | 🟡 Written and unit tested, not yet tried with a real Telegram bot |
 | Modes: Parent / Business / Trader | ⏳ Planned |
 
 See [PLAN.md](PLAN.md) for the schedule.
@@ -120,6 +121,21 @@ To try the guardian, open `#/guardian` in a private window: it gets its own prac
 
 Choose "Try it with a practice account" to test without a wallet: it makes a throwaway testnet account with free XLM in your browser. `npm test` runs the web tests.
 
+### 5. Run the watcher (optional)
+
+It releases every payment whose wait is over, and can alert guardians on Telegram.
+
+```bash
+cd watcher
+npm install
+cp .env.example .env   # the public testnet contract ID
+npm start              # npm test runs its tests
+```
+
+The watcher makes its own testnet account to pay fees. It has no special rights: it can only do what anyone can, which is release a payment after its wait.
+
+For alerts, make a bot with [@BotFather](https://t.me/BotFather) and put its token in `watcher/.env` (secret, never commit it). Put the bot's name in `web/.env` as `VITE_TELEGRAM_BOT`, and the guardian page shows "Get alerts on Telegram". The bot only sends links: cancelling and approving still needs the guardian's own wallet. Run one watcher per bot.
+
 ## Contract functions
 
 | Function | Who signs | What it does |
@@ -153,6 +169,7 @@ Rules (amounts in the token's smallest unit; 1 USDC = 10,000,000):
 - **A scammer can confirm too.** Confirming catches wrong addresses, not dishonest receivers. The damage is capped: in any 24 hours, `confirm_limit` per receiver and `confirm_total` for all new addresses together.
 - **The risk check runs in the web app,** so someone calling the contract directly skips it. The waits, limits and 24-hour rules are enforced by the contract.
 - **The look-alike check only knows your contacts and your last 200 operations.** A first payment has nothing to compare with.
+- **Anyone can ask the Telegram bot about any address.** It only tells what is already public on the blockchain.
 - **Receivers wait** for first payments. Contacts, confirming and guardian approval are the way around that.
 - **It only protects payments sent through Airlock**, not ones sent from a plain wallet.
 - **Testnet only, not audited.** Don't use it with real money.

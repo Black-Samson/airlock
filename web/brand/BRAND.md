@@ -1,6 +1,6 @@
 # Airlock brand
 
-**Logo:** an airlock doorway. Its two parted doors are also a pause sign: the payment stops here, safely, until it may leave. In the app, the same doors open slowly while a payment waits.
+**Logo:** an airlock doorway, filled with one solid teal, with a pause sign in it: the payment stops here, safely, until it may leave. Avoid vertical stripes of green and white, which read as a national flag. In the app, the airlock is a chamber with two doors: the inner one leads back to the owner, the outer one to the receiver.
 
 | File | Use |
 |---|---|
@@ -17,7 +17,8 @@
 |---|---|---|---|
 | Ink | `#0B2545` | Text, header | 14.2 on page |
 | Soft ink | `#3D5369` | Help text | 7.3 on page |
-| Go | `#0F766E` | Main buttons, doors | 5.5 with white text |
+| Go | `#0F766E` | Main buttons | 5.5 with white text |
+| Teal | `#3DBBAA` | Logo, chamber doors, countdown rings | 6.6 on ink |
 | Wait | `#7A4300` | Countdown, waiting notes | 7.1 on its pale background |
 | Stop | `#B42318` | Cancel, errors | 6.6 with white text |
 | Page | `#F2F6F8` | Background | |

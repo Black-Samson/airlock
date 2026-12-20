@@ -10,7 +10,7 @@ Deadline: **29 Dec 2026, 20:00 UTC**. Judging: working product 30, innovation 25
 | 1 | 20 Dec | Install tools, run `scripts/deploy.sh` on testnet | Contract ID and tx hashes in README ✅ |
 | 2 | 21 Dec | Web app: connect wallet, turn on Airlock, send screen | A payment sent from the browser waits |
 | 3 | 22 Dec | Web app: waiting list with big Cancel, panic button, guardian page (Approve / Cancel) | Friend cancels from their own browser |
-| 4 | 23 Dec | Risk check: brand-new account, look-alike address, amount far above usual, many small payments in a row; plain-language verdict | Look-alike address is blocked in the demo |
+| 4 | 23 Dec | Risk check: brand-new account, look-alike address, amount far above usual, many small payments in a row; plain-language verdict | Look-alike address is blocked in the demo ✅ |
 | 5 | 24 Dec | Telegram guardian bot + keeper that releases finished payments | Friend gets a Telegram alert with Approve / Cancel links |
 | 6 | 25 Dec | Modes (Parent, Business, Trader), amounts shown in local currency (display only), mobile + high-contrast check | One tap picks sensible rules |
 | 7 | 26 Dec | Deploy web app (Vercel), README with real tx hashes, honest limits | A stranger can use the live link |

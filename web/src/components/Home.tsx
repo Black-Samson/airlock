@@ -18,7 +18,7 @@ export function Home(props: Parameters<typeof ConnectButtons>[0]) {
         </section>
         <ChamberDemo />
       </div>
-      <HomeSections />
+      <HomeSections busy={props.busy} onPractice={props.onPractice} />
     </>
   )
 }

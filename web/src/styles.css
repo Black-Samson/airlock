@@ -13,7 +13,6 @@ a { color: inherit; font-weight: 600; }
 .top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; padding-block: 1rem; }
 .logo { display: block; height: 2.75rem; width: auto; }
 .top :focus-visible { outline-color: var(--mint); }
-footer { padding-block: 1rem 3rem; color: var(--ink-soft); border-top: 1px solid var(--line-soft); }
 
 button {
   min-height: 3.5rem; padding: 0.75rem 1.5rem; border: 2px solid var(--go); border-radius: 0.5rem;
@@ -259,10 +258,46 @@ select { width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; border: 2px sol
 .faq summary { padding-block: 1rem; font-size: var(--text-lg); font-weight: 700; line-height: 1.3; text-decoration: none; }
 .faq summary:hover { text-decoration: underline; }
 .faq details p { max-width: 42rem; margin-bottom: 1.5rem; }
-@media (min-width: 62rem) { .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 4rem; } }
-footer p { max-width: 48rem; }
-.footer-links { display: flex; flex-wrap: wrap; gap: 0 2rem; margin: 0; padding: 0; list-style: none; }
-.footer-links a { display: inline-block; padding-block: 0.6rem; }
+@media (min-width: 62rem) { .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 4rem; align-items: start; } }
+.faq > div:first-child > p { max-width: 24rem; }
+.faq > div:first-child { margin-bottom: 2rem; }
 .change h2 { font-size: var(--text-lg); }
 .change .buttons { margin-top: 1.25rem; }
 .alerts { margin-block: 1rem 1.5rem; }
+
+/* ---------- who it's for ---------- */
+.people { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
+.people li { padding: 1.5rem; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 0.75rem; }
+.people p { margin: 0 0 0.75rem; color: var(--ink-soft); }
+.people .helps { margin: 0; color: var(--ink); font-weight: 600; }
+
+/* ---------- closing band, full width ---------- */
+.closing { padding-block: clamp(3.5rem, 8vw, 6rem); text-align: center; border-image: conic-gradient(var(--go-tint) 0 0) fill 0 // 0 100vw; }
+.closing h2 { max-width: 14ch; margin: 0 auto 2.25rem; font-size: clamp(2.5rem, 1.5rem + 4.5vw, 4.5rem); line-height: 1.05; }
+.closing-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+.pill-button { display: inline-flex; align-items: center; gap: 1rem; min-height: 3.75rem; padding: 0.45rem 0.45rem 0.45rem 1.75rem; border: 2px solid var(--go); border-radius: 999px; font: 700 var(--text)/1.2 var(--font); text-decoration: none; cursor: pointer; }
+.pill-button.main { background: var(--go); color: var(--on-go); }
+.pill-button.other { background: var(--surface); color: var(--go-dark); }
+.pill-button:hover { background: var(--go-dark); border-color: var(--go-dark); color: var(--on-go); }
+.pill-button .arrow { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border-radius: 0.6rem; }
+.pill-button.main .arrow { background: var(--on-go); color: var(--go); }
+.pill-button.other .arrow, .pill-button.other:hover .arrow { background: var(--go); color: var(--on-go); }
+.pill-button:hover .arrow { background: var(--on-go); color: var(--go-dark); }
+@media (max-width: 34rem) { .pill-button { width: 100%; justify-content: space-between; text-align: left; } }
+.pill-button svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- footer: navy in both modes ---------- */
+.site-footer { position: relative; overflow: hidden; background: var(--bar); color: #d5e2ec; padding-block: 3.5rem 4rem; border-top: 1px solid var(--room-edge); }
+.site-footer :focus-visible { outline-color: var(--mint); }
+.footer-door { position: absolute; right: -10rem; bottom: -9rem; width: clamp(18rem, 40vw, 30rem); height: auto; fill: #fff; opacity: 0.035; pointer-events: none; }
+.footer-door .bars { fill: none; stroke: var(--bar); stroke-width: 10; stroke-linecap: round; }
+.footer-grid { position: relative; display: grid; gap: 2.5rem 3rem; }
+/* The last column stays empty: the faded doorway stands there. */
+@media (min-width: 48rem) { .footer-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); } }
+.footer-about { max-width: 34rem; }
+.site-footer nav { display: block; margin: 0; }
+.footer-name { margin-bottom: 0.75rem; color: #fff; font-size: var(--text-lg); font-weight: 700; }
+.site-footer h2 { margin: 0 0 0.75rem; color: #fff; font-size: var(--text); }
+.site-footer ul { margin: 0; padding: 0; list-style: none; }
+.site-footer a { display: inline-block; min-height: 0; padding: 0.4rem 0; text-underline-offset: 3px; color: #fff; font-weight: 600; }
+.site-footer a:hover { text-decoration: underline; }

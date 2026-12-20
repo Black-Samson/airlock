@@ -5,3 +5,5 @@ node_modules/
 test_snapshots/
 .contract-id
 dist/
+# Watcher state: chat ids and the keeper key
+.state-*

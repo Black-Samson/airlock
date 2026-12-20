@@ -1,0 +1,45 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+
+/** A payment that is still waiting. Times are in seconds. */
+export interface Open {
+  owner: string
+  releaseAt: number
+  /** Failed release attempts, and when to try again. */
+  tries: number
+  retryAt: number
+}
+/** What a chat was already told about one owner. */
+export interface Seen {
+  /** When the waiting change takes effect, or null when there is none. */
+  change: number | null
+  contacts: string[]
+}
+export interface Message {
+  chat: number
+  text: string
+  /** The owner whose guardian page the message links to. */
+  owner?: string
+}
+export interface State {
+  /** The first payment number not looked at yet. */
+  nextId: number
+  open: Record<string, Open>
+  /** Chat id, then owner address. */
+  subs: Record<string, Record<string, Seen>>
+  /** Messages not delivered yet, so a Telegram outage loses no alerts. */
+  outbox: Message[]
+  telegramOffset: number
+  /** Testnet account that pays the fees for releasing. It can never take the payments. */
+  keeperSecret?: string
+}
+
+export const emptyState = (): State => ({ nextId: 1, open: {}, subs: {}, outbox: [], telegramOffset: 0 })
+
+export const loadState = (file: string): State =>
+  existsSync(file) ? { ...emptyState(), ...JSON.parse(readFileSync(file, 'utf8')) } : emptyState()
+
+/** Written to a second file first, so a crash cannot leave half a file. Only this user can read it. */
+export function saveState(file: string, state: State) {
+  writeFileSync(`${file}.tmp`, JSON.stringify(state, null, 2), { mode: 0o600 })
+  renameSync(`${file}.tmp`, file)
+}

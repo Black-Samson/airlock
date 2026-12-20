@@ -21,9 +21,9 @@ interface Story {
   at: number
 }
 const STORIES: Story[] = [
-  { amount: 25, reason: 'New address', seconds: 600, canConfirm: true, ending: 'confirm', at: 0.4 },
-  { amount: 900, reason: 'Unusual amount', seconds: 86_400, canConfirm: false, ending: 'cancel', at: 0.6 },
-  { amount: 40, reason: 'New address', seconds: 600, canConfirm: true, ending: 'timeout', at: 1 },
+  { amount: 25, reason: 'You’ve never paid this address', seconds: 600, canConfirm: true, ending: 'confirm', at: 0.4 },
+  { amount: 900, reason: 'Much more than you usually send', seconds: 86_400, canConfirm: false, ending: 'cancel', at: 0.6 },
+  { amount: 40, reason: 'You’ve never paid this address', seconds: 600, canConfirm: true, ending: 'timeout', at: 1 },
 ]
 const CAPTION: Record<Ending, string> = {
   cancel: 'You cancelled. The money is back with you.',
@@ -103,7 +103,7 @@ export function ChamberDemo() {
             <div className={waiting ? 'inside' : 'inside faded'}>
               <strong>{story.amount} XLM</strong>
               <span className="demo-time">{formatClock(left * story.seconds)}</span>
-              <span>{story.reason}</span>
+              <span className="reason">{story.reason}</span>
             </div>
           </Ring>
         </Chamber>

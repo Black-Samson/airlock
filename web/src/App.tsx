@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logo from '../brand/logo-dark.svg'
+import logoMark from '../brand/logo-mark-dark.svg'
 import { connectAirlock, getBalance, type AirlockApi, type Protection } from './airlock'
-import { AddressText } from './components/AddressText'
 import { ContactsPage } from './components/ContactsPage'
 import { Footer } from './components/Footer'
 import { GuardianPage } from './components/GuardianPage'
 import { Home } from './components/Home'
 import { OwnerPage } from './components/OwnerPage'
 import { ReceivePage } from './components/ReceivePage'
+import { ThemeButton } from './components/ThemeButton'
+import { WalletButton } from './components/WalletButton'
 import { CONTRACT_ID, EXPLORER_TX } from './config'
 import { explainError } from './errors'
 import { formatAmount, formatBalance } from './format'
@@ -112,8 +114,13 @@ export function App() {
       <header className="top">
         <div className="column top-row">
           <a href="#/" className="logo-link">
-            <img src={logo} alt="Airlock" className="logo" />
+            {/* On a narrow phone only the door fits next to the wallet button. */}
+            <picture>
+              <source media="(max-width: 27rem)" srcSet={logoMark} />
+              <img src={logo} alt="Airlock" className="logo" />
+            </picture>
           </a>
+          <span className="pill">Testnet</span>
           <nav aria-label="Main">
             {PAGES.map(([name, link, label]) => (
               <a key={name} href={link} aria-current={page === name ? 'page' : undefined}>
@@ -121,7 +128,10 @@ export function App() {
               </a>
             ))}
           </nav>
-          <p>Test network. No real money.</p>
+          <div className="bar-actions">
+            <WalletButton wallet={session?.wallet ?? null} onDisconnect={disconnect} {...connectProps} />
+            <ThemeButton />
+          </div>
         </div>
       </header>
 
@@ -133,28 +143,19 @@ export function App() {
         {session && data && (
           <section className="account" aria-label="Your account">
             <p className="balance">{formatBalance(data.balance ?? 0n)} XLM</p>
-            <details>
-              <summary>{session.wallet.kind === 'practice' ? 'Practice account address' : 'Your address'}</summary>
-              <AddressText address={session.wallet.address} />
-            </details>
-            <div className="account-actions">
-              {data.balance === null && (
-                <button
-                  disabled={busy !== null}
-                  onClick={async () => {
-                    await run('Getting free test XLM…', 'Test XLM has arrived.', () =>
-                      getTestXlm(session.wallet.address),
-                    )
-                    await refresh()
-                  }}
-                >
-                  Get free test XLM
-                </button>
-              )}
-              <button className="quiet" onClick={disconnect} disabled={busy !== null}>
-                Disconnect
+            {data.balance === null && (
+              <button
+                disabled={busy !== null}
+                onClick={async () => {
+                  await run('Getting free test XLM…', 'Test XLM has arrived.', () =>
+                    getTestXlm(session.wallet.address),
+                  )
+                  await refresh()
+                }}
+              >
+                Get free test XLM
               </button>
-            </div>
+            )}
           </section>
         )}
 

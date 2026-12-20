@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { XLM, type Chain, type Protection, type Transfer } from './chain'
-import { emptyState } from './state'
-import type { Delivery, Update } from './telegram'
+import { createHttp } from './http'
+import { parseSubscription, type Subscription } from './push'
+import { emptyState, type Delivery } from './state'
+import type { Update } from './telegram'
 import { createWatcher } from './watcher'
 
 const OWNER = `G${'A'.repeat(55)}`
 const OTHER = `G${'B'.repeat(55)}`
 const SHOP = `G${'C'.repeat(55)}`
 const CHAT = 7
+const BROWSER: Subscription = {
+  endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+  keys: { p256dh: Buffer.alloc(65, 4).toString('base64url'), auth: Buffer.alloc(16, 1).toString('base64url') },
+}
 
 function setUp(onlyOwners: string[] = []) {
   const time = { now: 1000 }
@@ -15,9 +21,10 @@ function setUp(onlyOwners: string[] = []) {
   const protection: Protection = { guardian: null, change: null, contacts: [] }
   const broken = new Set<number>()
   const released: number[] = []
-  const sent: { chat: number; text: string; link?: string }[] = []
+  const sent: { chat: string; text: string; link?: string }[] = []
   const inbox: Update[] = []
-  const net: { delivery: Delivery; down: boolean } = { delivery: 'sent', down: false }
+  const pushed: { to: Subscription; text: string; owner?: string }[] = []
+  const net: { delivery: Delivery; push: Delivery; down: boolean } = { delivery: 'sent', push: 'sent', down: false }
   const chain: Chain = {
     transfer: async (id) => transfers[id - 1] ?? null,
     protection: async (owner) => {
@@ -42,6 +49,12 @@ function setUp(onlyOwners: string[] = []) {
         return net.delivery
       },
     },
+    push: {
+      send: async (to, text, owner) => {
+        if (net.push === 'sent') pushed.push({ to, text, owner })
+        return net.push
+      },
+    },
     appUrl: 'https://airlock.example/',
     onlyOwners,
     now: () => time.now,
@@ -57,7 +70,7 @@ function setUp(onlyOwners: string[] = []) {
     await watcher.listen()
     return sent.at(-1)?.text
   }
-  return { time, transfers, protection, broken, released, sent, net, state, watcher, pay, say }
+  return { time, transfers, protection, broken, released, sent, pushed, net, state, watcher, pay, say }
 }
 
 describe('releasing', () => {
@@ -192,5 +205,132 @@ describe('alerts', () => {
   it('ignores group chats', async () => {
     const t = setUp()
     expect(await t.say(OWNER, 'group')).toBeUndefined()
+  })
+})
+
+describe('the one-hour warning', () => {
+  it('asks for a veto once, an hour before a change can be applied', async () => {
+    const t = setUp()
+    await t.say(OWNER)
+    await t.watcher.followInBrowser(BROWSER, OWNER)
+    t.protection.change = t.time.now + 86_400
+    await t.watcher.tick()
+    t.time.now += 86_400 - 3601
+    await t.watcher.tick()
+    expect(t.sent).toHaveLength(2)
+    t.time.now += 2
+    await t.watcher.tick()
+    await t.watcher.tick()
+    expect(t.sent).toHaveLength(3)
+    expect(t.sent[2].text).toMatch(/^⏰ This change can be applied in 1 hour\. Veto\?/)
+    expect(t.pushed.map((p) => p.text).slice(1)).toEqual(t.sent.map((s) => s.text).slice(1))
+  })
+  it('says nothing when the change was stopped in time, and warns again for a new one', async () => {
+    const t = setUp()
+    await t.say(OWNER)
+    t.protection.change = t.time.now + 86_400
+    await t.watcher.tick()
+    t.protection.change = null
+    t.time.now += 86_000
+    await t.watcher.tick()
+    expect(t.sent).toHaveLength(2)
+    t.protection.change = t.time.now + 86_400
+    await t.watcher.tick()
+    t.time.now += 86_000
+    await t.watcher.tick()
+    expect(t.sent.at(-1)!.text).toMatch(/Veto/)
+    expect(t.sent).toHaveLength(4)
+  })
+})
+
+describe('browser alerts', () => {
+  it('sends the same alerts as Telegram, until turned off', async () => {
+    const t = setUp()
+    expect(await t.watcher.followInBrowser(BROWSER, OWNER)).toBeNull()
+    await t.say(OWNER)
+    t.pay()
+    await t.watcher.tick()
+    expect(t.pushed).toHaveLength(2)
+    expect(t.pushed[1]).toEqual({ to: BROWSER, text: t.sent[1].text, owner: OWNER })
+    t.watcher.unfollowInBrowser(BROWSER, OWNER)
+    expect(t.state.browsers).toEqual({})
+    t.pay()
+    await t.watcher.tick()
+    expect(t.pushed).toHaveLength(2)
+    expect(t.sent).toHaveLength(3)
+  })
+  it('turning on twice is harmless', async () => {
+    const t = setUp()
+    await t.watcher.followInBrowser(BROWSER, OWNER)
+    t.protection.contacts.push({ address: SHOP, since: 1 })
+    await t.watcher.followInBrowser(BROWSER, OWNER)
+    await t.watcher.tick()
+    expect(t.pushed).toHaveLength(2)
+    expect(t.pushed[1].text).toContain(SHOP)
+  })
+  it('an unreachable push service does not hold up Telegram', async () => {
+    const t = setUp()
+    await t.watcher.followInBrowser(BROWSER, OWNER)
+    await t.say(OWNER)
+    t.net.push = 'retry'
+    t.pay()
+    await t.watcher.tick()
+    expect(t.sent).toHaveLength(2)
+    expect(t.state.outbox).toHaveLength(1)
+    t.time.now += 90_000
+    await t.watcher.tick()
+    expect(t.state.outbox).toEqual([])
+  })
+  it('forgets a browser whose subscription ended', async () => {
+    const t = setUp()
+    await t.watcher.followInBrowser(BROWSER, OWNER)
+    t.net.push = 'gone'
+    t.pay()
+    await t.watcher.tick()
+    expect(t.state.browsers).toEqual({})
+    expect(t.state.subs).toEqual({})
+  })
+  it('only accepts subscriptions of real push services', () => {
+    expect(parseSubscription({ ...BROWSER, extra: 1 })).toEqual(BROWSER)
+    for (const endpoint of [
+      'http://fcm.googleapis.com/x',
+      'https://localhost/x',
+      'https://169.254.169.254/x',
+      'https://fcm.googleapis.com.evil.example/x',
+      'https://evilpush.apple.com/x',
+      'https://fcm.googleapis.com:8443/x',
+      'nonsense',
+    ])
+      expect(parseSubscription({ ...BROWSER, endpoint }), endpoint).toBeNull()
+    expect(parseSubscription({ endpoint: BROWSER.endpoint, keys: { p256dh: 'a', auth: 'b' } })).toBeNull()
+    expect(parseSubscription(null)).toBeNull()
+  })
+  it('turns alerts on and off over http', async () => {
+    const t = setUp()
+    const http = createHttp({
+      publicKey: 'KEY',
+      appUrl: 'https://airlock.example/',
+      follow: t.watcher.followInBrowser,
+      unfollow: t.watcher.unfollowInBrowser,
+    })
+    await new Promise<void>((done) => http.listen(0, '127.0.0.1', done))
+    const base = `http://127.0.0.1:${(http.address() as { port: number }).port}`
+    const post = (path: string, body: unknown) => fetch(base + path, { method: 'POST', body: JSON.stringify(body) })
+    try {
+      const key = await fetch(`${base}/push/key`)
+      expect(await key.json()).toEqual({ key: 'KEY' })
+      expect(key.headers.get('access-control-allow-origin')).toBe('https://airlock.example')
+      expect((await post('/push/on', { subscription: BROWSER, owner: OWNER })).status).toBe(200)
+      expect(Object.keys(t.state.browsers)).toHaveLength(1)
+      expect((await post('/push/on', { subscription: BROWSER, owner: OTHER })).status).toBe(409)
+      expect((await post('/push/on', { subscription: BROWSER, owner: 'nobody' })).status).toBe(400)
+      expect((await post('/push/on', null)).status).toBe(400)
+      expect((await post('/push/on', { x: 'x'.repeat(5000) })).status).toBe(400)
+      expect((await post('/push/off', { subscription: BROWSER, owner: OWNER })).status).toBe(200)
+      expect(t.state.browsers).toEqual({})
+      expect((await fetch(`${base}/other`)).status).toBe(404)
+    } finally {
+      http.close()
+    }
   })
 })

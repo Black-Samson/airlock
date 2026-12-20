@@ -1,7 +1,8 @@
 import { parseGuardianLink } from '../../web/src/path'
 import { PENDING, type Chain, type Transfer } from './chain'
-import { changeAlert, contactAlert, following, HELP, paymentAlert } from './messages'
-import type { Message, Seen, State } from './state'
+import { changeAlert, contactAlert, following, HELP, paymentAlert, reminder } from './messages'
+import { webChat, type Push, type Subscription } from './push'
+import type { Delivery, Message, State } from './state'
 import type { Telegram, Update } from './telegram'
 
 /** Payment numbers looked up at the same time. */
@@ -10,13 +11,19 @@ const BATCH = 10
 const MARGIN = 6
 const FIRST_RETRY = 10
 const LAST_RETRY = 3600
+/** How long before a weaker setting can be applied guardians are warned again. */
+const REMIND_BEFORE = 3600
+/** An alert that could not be delivered for a day is no longer news. */
+const KEEP_MESSAGES = 86_400
 /** Most people one chat can get alerts for. */
 export const MAX_OWNERS = 20
+export const MAX_BROWSERS = 2000
 
 interface Options {
   state: State
   chain: Chain
   telegram?: Telegram
+  push?: Push
   appUrl: string
   /** Release only these owners' payments. Empty means everyone's. */
   onlyOwners?: string[]
@@ -32,16 +39,18 @@ export function createWatcher({
   state,
   chain,
   telegram,
+  push,
   appUrl,
   onlyOwners = [],
   now = () => Date.now() / 1000,
   log = console.log,
 }: Options) {
-  const chatsOf = (owner: string) =>
-    Object.keys(state.subs)
-      .filter((chat) => state.subs[chat][owner])
-      .map(Number)
-  const tell = (message: Message) => void state.outbox.push(message)
+  const chatsOf = (owner: string) => Object.keys(state.subs).filter((chat) => state.subs[chat][owner])
+  const tell = (message: Omit<Message, 'at'>) => void state.outbox.push({ ...message, at: now() })
+  const forget = (chat: string) => {
+    delete state.subs[chat]
+    delete state.browsers[chat]
+  }
 
   function found(id: number, t: Transfer) {
     if (t.status !== PENDING) return
@@ -86,31 +95,53 @@ export function createWatcher({
       if (!p) continue
       for (const chat of chatsOf(owner)) {
         const seen = state.subs[chat][owner]
-        if (p.change !== null && p.change !== seen.change) {
+        const remind = p.change !== null && p.change !== seen.reminded && now() >= p.change - REMIND_BEFORE
+        if (p.change !== null && remind) {
+          tell({ chat, text: reminder(owner, p.change, now()), owner })
+        } else if (p.change !== null && p.change !== seen.change) {
           tell({ chat, text: changeAlert(owner, p.change, now()), owner })
         }
         for (const c of p.contacts.filter((c) => !seen.contacts.includes(contactKey(c)))) {
           tell({ chat, text: contactAlert(owner, c.address, c.since, now()), owner })
         }
-        state.subs[chat][owner] = { change: p.change, contacts: p.contacts.map(contactKey) }
+        state.subs[chat][owner] = {
+          change: p.change,
+          reminded: remind ? p.change! : seen.reminded,
+          contacts: p.contacts.map(contactKey),
+        }
       }
     }
   }
 
+  async function send({ chat, text, owner }: Message): Promise<Delivery> {
+    if (chat.startsWith('web:')) {
+      const to = state.browsers[chat]
+      if (!to) return 'gone'
+      return push ? push.send(to, text, owner) : 'retry'
+    }
+    const link = owner && `${appUrl.replace(/\/$/, '')}/#/guardian/${owner}`
+    return telegram ? telegram.send(chat, text, link) : 'retry'
+  }
+
   let delivering = false
   async function deliver() {
-    if (!telegram || delivering) return
+    if (delivering) return
     delivering = true
+    // A chat that cannot be reached now waits for the next round and does not hold up the others.
+    const later = new Set<string>()
     try {
-      while (state.outbox.length > 0) {
-        const { chat, text, owner } = state.outbox[0]
-        const result = await telegram.send(chat, text, owner && `${appUrl.replace(/\/$/, '')}/#/guardian/${owner}`)
-        if (result === 'retry') return
-        if (result === 'gone') {
-          delete state.subs[chat]
-          state.outbox = state.outbox.filter((m) => m.chat !== chat)
+      state.outbox = state.outbox.filter((m) => now() - m.at < KEEP_MESSAGES)
+      for (;;) {
+        const message = state.outbox.find((m) => !later.has(m.chat))
+        if (!message) return
+        const result = await send(message)
+        if (result === 'retry') {
+          later.add(message.chat)
+        } else if (result === 'gone') {
+          forget(message.chat)
+          state.outbox = state.outbox.filter((m) => m.chat !== message.chat)
         } else {
-          state.outbox.shift()
+          state.outbox = state.outbox.filter((m) => m !== message)
         }
       }
     } finally {
@@ -118,35 +149,42 @@ export function createWatcher({
     }
   }
 
-  async function follow(chat: number, owner: string): Promise<Message> {
-    const subs = state.subs[chat] ?? {}
-    if (!subs[owner] && Object.keys(subs).length >= MAX_OWNERS) {
-      return { chat, text: `You already get alerts for ${MAX_OWNERS} people, which is the limit.` }
+  /** Turns alerts on for one chat. Returns what went wrong in plain words, or null. */
+  async function follow(chat: string, owner: string): Promise<string | null> {
+    // Already following: keep what was seen, so no alert gets lost.
+    if (state.subs[chat]?.[owner]) return null
+    if (Object.keys(state.subs[chat] ?? {}).length >= MAX_OWNERS) {
+      return `You already get alerts for ${MAX_OWNERS} people, which is the limit.`
     }
     let p
     try {
       p = await chain.protection(owner)
     } catch (e) {
       log(`Could not look up an owner: ${reason(e)}`)
-      return { chat, text: 'I could not reach the Stellar network, so alerts are not on yet. Please send that again in a minute.' }
+      return 'The Stellar network could not be reached, so alerts are not on yet. Please try again in a minute.'
     }
-    if (!p) return { chat, text: 'Airlock is not turned on for that address. Ask the person you protect to send their link again.' }
-    const seen: Seen = { change: p.change, contacts: p.contacts.map(contactKey) }
-    state.subs[chat] = { ...state.subs[chat], [owner]: seen }
+    if (!p) return 'Airlock is not turned on for that address. Ask the person you protect to send their link again.'
+    state.subs[chat] = { ...state.subs[chat], [owner]: { change: p.change, contacts: p.contacts.map(contactKey) } }
     const waiting = Object.values(state.open).filter((o) => o.owner === owner).length
-    const change = p.change === null ? '' : `\n\n${changeAlert(owner, p.change, now())}`
-    return { chat, text: following(owner, waiting) + change, owner }
+    tell({ chat, text: following(owner, waiting), owner })
+    if (p.change !== null) tell({ chat, text: changeAlert(owner, p.change, now()), owner })
+    return null
   }
 
   /** Answers one Telegram message. `/start <address>` is what the link in the web app sends. */
   async function answer({ message }: Update) {
     if (!message?.text || message.chat.type !== 'private') return
-    const chat = message.chat.id
+    const chat = String(message.chat.id)
     const text = message.text.trim().replace(/^\/start\s*/, '')
     const owner = parseGuardianLink(text)
-    if (owner) return tell(await follow(chat, owner))
+    if (owner) {
+      if (state.subs[chat]?.[owner]) return tell({ chat, text: `You already get alerts for:\n${owner}`, owner })
+      const problem = await follow(chat, owner)
+      if (problem) tell({ chat, text: problem })
+      return
+    }
     if (text === '/stop') {
-      delete state.subs[chat]
+      forget(chat)
       return tell({ chat, text: 'Alerts are off. Send me a guardian link to turn them on again.' })
     }
     if (text === '/list') {
@@ -175,6 +213,22 @@ export function createWatcher({
         state.telegramOffset = update.update_id + 1
       }
       await deliver()
+    },
+    async followInBrowser(to: Subscription, owner: string) {
+      const chat = webChat(to.endpoint)
+      if (!state.browsers[chat] && Object.keys(state.browsers).length >= MAX_BROWSERS) {
+        return 'Too many browsers get alerts already. Use Telegram instead.'
+      }
+      state.browsers[chat] = to
+      const problem = await follow(chat, owner)
+      if (!state.subs[chat]) forget(chat)
+      void deliver()
+      return problem
+    },
+    unfollowInBrowser(to: Subscription, owner: string) {
+      const chat = webChat(to.endpoint)
+      delete state.subs[chat]?.[owner]
+      if (Object.keys(state.subs[chat] ?? {}).length === 0) forget(chat)
     },
   }
 }

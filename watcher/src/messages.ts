@@ -16,7 +16,11 @@ export const paymentAlert = (t: Transfer, now: number) =>
   ].join('\n\n')
 
 export const changeAlert = (owner: string, at: number, now: number) =>
-  `🔓 Someone you protect wants to change their protection:\n${owner}\n\nIt can start ${inTime(at, now)}. If they did not ask for this themselves, stop it and call them.`
+  `🔓 Someone you protect wants to change their protection:\n${owner}\n\nThey can apply it ${inTime(at, now)}. If they did not ask for this themselves, stop it and call them.`
+
+export const reminder = (owner: string, at: number, now: number) =>
+  `⏰ This change can be applied ${at > now ? `in ${formatWait(Math.ceil((at - now) / 60) * 60)}` : 'now'}. Veto?\n\n` +
+  `Someone you protect wants to change their protection:\n${owner}\n\nIf they did not ask for this themselves, stop it and call them.`
 
 export const contactAlert = (owner: string, contact: string, since: number, now: number) =>
   `👤 Someone you protect added a trusted contact:\n${owner}\n\nNew contact:\n${contact}\n\n` +

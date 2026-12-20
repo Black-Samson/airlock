@@ -1,13 +1,13 @@
+import type { Delivery } from './state'
+
 export interface Update {
   update_id: number
   message?: { text?: string; chat: { id: number; type: string } }
 }
-/** 'gone': this chat blocked the bot. 'refused': Telegram will never accept this message. */
-export type Delivery = 'sent' | 'gone' | 'refused' | 'retry'
 
 export interface Telegram {
   updates(offset: number): Promise<Update[]>
-  send(chat: number, text: string, link?: string): Promise<Delivery>
+  send(chat: string, text: string, link?: string): Promise<Delivery>
 }
 
 const POLL_SECONDS = 25
@@ -35,7 +35,7 @@ export function connectTelegram(token: string): Telegram {
         chat_id: chat,
         text: link && !button ? `${text}\n\n${link}` : text,
         link_preview_options: { is_disabled: true },
-        ...(button && { reply_markup: { inline_keyboard: [[{ text: 'Open to cancel or approve', url: link }]] } }),
+        ...(button && { reply_markup: { inline_keyboard: [[{ text: 'Open the guardian page', url: link }]] } }),
       })
       if (json.ok) return 'sent'
       console.error(`Telegram did not accept a message: ${json.description}`)

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import logo from '../brand/logo-dark.svg'
 import logoMark from '../brand/logo-mark-dark.svg'
 import { connectAirlock, getBalance, type AirlockApi, type Protection } from './airlock'
+import { ConnectButtons } from './components/ConnectButtons'
 import { ContactsPage } from './components/ContactsPage'
 import { Footer } from './components/Footer'
 import { GuardianPage } from './components/GuardianPage'
@@ -203,6 +204,16 @@ export function App() {
             run={run}
             {...connectProps}
           />
+        ) : !session && page === 'contacts' ? (
+          <div className="split">
+            <section>
+              <h1>Trusted contacts</h1>
+              <p>People you add here are paid at once, up to your limit. Connect first to see and change your contacts.</p>
+            </section>
+            <section>
+              <ConnectButtons {...connectProps} />
+            </section>
+          </div>
         ) : !session ? (
           <Home {...connectProps} />
         ) : !data ? (

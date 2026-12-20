@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 const STEPS: [string, string][] = [
   ['You send', 'Airlock first looks for warning signs, such as an address that only looks like one you know.'],
@@ -30,42 +30,41 @@ const PEOPLE: [string, string, string][] = [
   ],
 ]
 
-const QUESTIONS: [string, ReactNode][] = [
+type Question = [string, string]
+
+/** Shown at once. Each answer is two sentences at most. */
+const QUESTIONS: Question[] = [
   [
     'Does every payment wait?',
-    'No. Payments to your trusted contacts go through at once, up to a limit you set. Other payments wait: a short time for small amounts, longer for big ones or when something looks wrong. Unless the receiver confirms — then small payments go through at once.',
+    'No: payments to your trusted contacts go through at once, up to a limit you set. Others wait, a short time for small amounts and longer for big ones or when something looks wrong, unless the receiver confirms — then small payments go through at once.',
   ],
   [
-    'Who can cancel a payment?',
-    'You can, and so can your guardian if you chose one, until the payment leaves. The money always goes back to you, never to whoever pressed cancel.',
+    'Who can cancel, and can my guardian take my money?',
+    'You can cancel a waiting payment, and so can your guardian: someone you trust, who gets an alert and decides from their own phone. Either way the money goes back to you, and a guardian can only cancel or approve, never send money, change the receiver or reach your account.',
   ],
   [
-    'Can my guardian take my money?',
-    'No. A guardian can only send a waiting payment back to you, or let it go to the receiver you chose. They cannot send a payment, change the receiver, or reach your account.',
-  ],
-  [
-    'What does a guardian do?',
-    'A guardian is someone you trust, such as your daughter or a colleague. They get an alert when a payment waits, and can cancel or approve it from their own phone.',
-  ],
-  [
-    'Does the receiver have to wait?',
-    'Only for payments that wait. A receiver can confirm a small payment to get it at once. Your guardian can approve any payment. And once someone is your trusted contact, you pay them at once.',
-  ],
-  [
-    'Does the receiver need Airlock?',
-    'No. They only need a Stellar account. When the wait is over, anyone can release the payment to them, and Airlock’s watcher does this by itself.',
-  ],
-  [
-    'What if I paste a look-alike address?',
-    'Airlock compares it with your contacts and the addresses you paid before. If the start or end matches but the rest differs, it stops the payment. For your very first payment there is nothing to compare with yet.',
+    'Does the receiver have to wait, or need Airlock?',
+    'They only need a Stellar account, not Airlock. They can confirm a small payment to get it at once, your guardian can approve any payment, and otherwise it is released to them when the wait is over.',
   ],
   [
     'What if someone on the phone tells me to turn it off?',
     'Making your protection weaker takes 24 hours, and your guardian can stop it. That gives you time to hang up and ask someone you trust.',
   ],
   [
+    'What if I paste a look-alike address?',
+    'Airlock compares it with your contacts and the addresses you paid before, and stops the payment if the start or end matches but the rest differs. For your very first payment there is nothing to compare with yet.',
+  ],
+  [
+    'Can Airlock stop every scam?',
+    'No: it gives you time, and if nobody notices during the wait, the payment goes through. Once the money has left, Airlock cannot bring it back.',
+  ],
+]
+
+/** Behind "More questions". */
+const MORE_QUESTIONS: Question[] = [
+  [
     'Who holds the money while it waits?',
-    'A contract on the Stellar network: a program that follows fixed rules. It can only pay the receiver or send the money back to you. We have no key to it, and neither does your guardian.',
+    'A contract on the Stellar network: a program with fixed rules that can only pay the receiver or send the money back to you. Nobody has a key to it, not us and not your guardian.',
   ],
   [
     'Which money can I send?',
@@ -73,21 +72,22 @@ const QUESTIONS: [string, ReactNode][] = [
   ],
   [
     'Do I need a wallet?',
-    'No. Try it with a practice account: it is made in your browser, with free test money, and needs nothing installed. You can also connect a Varial wallet (formerly Freighter) set to the test network.',
+    'No: a practice account is made in your browser with free test money, and needs nothing installed. You can also connect a Varial wallet (formerly Freighter) set to the test network.',
   ],
   [
     'What does it cost?',
-    'Airlock charges nothing. Each payment, cancel or release is a Stellar transaction with a small network fee in XLM. On the test network that is free test money.',
+    'Airlock charges nothing. Each payment, cancel or release pays a small Stellar network fee in XLM, which on the test network is free test money.',
   ],
-  [
-    'Can Airlock stop every scam?',
-    'No. It gives you time. If nobody notices during the wait, the payment goes through. Once the money has left, Airlock cannot bring it back.',
-  ],
-  [
-    'Can I use it with real money?',
-    'Not yet. It runs on the Stellar test network, and nobody has audited it.',
-  ],
+  ['Can I use it with real money?', 'Not yet. It runs on the Stellar test network, and nobody has audited it.'],
 ]
+
+const Questions = ({ list }: { list: Question[] }) =>
+  list.map(([question, answer]) => (
+    <details key={question}>
+      <summary>{question}</summary>
+      <p>{answer}</p>
+    </details>
+  ))
 
 /** A rounded button with an arrow in a coloured square. */
 function PillButton({ children, kind, onClick, href }: { children: ReactNode; kind: 'main' | 'other'; onClick?: () => void; href?: string }) {
@@ -113,6 +113,7 @@ function PillButton({ children, kind, onClick, href }: { children: ReactNode; ki
 }
 
 export function HomeSections({ busy, onPractice }: { busy: boolean; onPractice: () => void }) {
+  const [more, setMore] = useState(false)
   return (
     <>
       <section className="home-section" aria-labelledby="how">
@@ -149,12 +150,15 @@ export function HomeSections({ busy, onPractice }: { busy: boolean; onPractice: 
           </button>
         </div>
         <div>
-          {QUESTIONS.map(([question, answer]) => (
-            <details key={question}>
-              <summary>{question}</summary>
-              <p>{answer}</p>
-            </details>
-          ))}
+          <Questions list={QUESTIONS} />
+          {more && (
+            <div id="more-questions">
+              <Questions list={MORE_QUESTIONS} />
+            </div>
+          )}
+          <button className="quiet more" aria-expanded={more} aria-controls="more-questions" onClick={() => setMore(!more)}>
+            {more ? 'Fewer questions' : 'More questions'}
+          </button>
         </div>
       </section>
 

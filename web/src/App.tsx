@@ -3,6 +3,7 @@ import logo from '../brand/logo-dark.svg'
 import { connectAirlock, getBalance, type AirlockApi, type Protection } from './airlock'
 import { AddressText } from './components/AddressText'
 import { ContactsPage } from './components/ContactsPage'
+import { Footer } from './components/Footer'
 import { GuardianPage } from './components/GuardianPage'
 import { Home } from './components/Home'
 import { OwnerPage } from './components/OwnerPage'
@@ -250,12 +251,7 @@ export function App() {
           />
         )}
       </main>
-      <footer className="column">
-        <p>
-          Runs on the Stellar test network with testnet XLM: free test money with no value. Airlock is a hackathon
-          project and has not been audited, so never use it with real funds.
-        </p>
-      </footer>
+      <Footer />
     </>
   )
 }

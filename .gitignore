@@ -3,3 +3,5 @@ target/
 *.log
 node_modules/
 test_snapshots/
+.contract-id
+dist/

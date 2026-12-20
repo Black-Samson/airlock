@@ -3,6 +3,9 @@
 # Run from the repo root in WSL/Linux/macOS:  bash scripts/deploy.sh
 # Needs: Rust, the wasm32v1-none target and the Stellar CLI (see README).
 #
+# To run the demo again on a contract you already deployed:
+#   CONTRACT_ID=C... bash scripts/deploy.sh
+#
 # The demo uses testnet XLM as the token because Friendbot funds it for free.
 # Airlock works with any Stellar asset (USDC included); only the token id changes.
 set -euo pipefail
@@ -27,12 +30,16 @@ echo "owner:  $OWNER_ADDR"
 echo "friend: $FRIEND_ADDR"
 echo "shop:   $SHOP_ADDR"
 
-step "Building the contract"
-stellar contract build
-WASM=target/wasm32v1-none/release/airlock.wasm
+if [ -n "${CONTRACT_ID:-}" ]; then
+  step "Using the contract that is already deployed"
+else
+  step "Building the contract"
+  stellar contract build
+  WASM=target/wasm32v1-none/release/airlock.wasm
 
-step "Deploying"
-CONTRACT_ID=$(stellar contract deploy --wasm "$WASM" --source $OWNER --network $NET)
+  step "Deploying"
+  CONTRACT_ID=$(stellar contract deploy --wasm "$WASM" --source $OWNER --network $NET)
+fi
 echo "$CONTRACT_ID" > .contract-id
 echo "contract: $CONTRACT_ID"
 
@@ -47,15 +54,20 @@ call() { stellar contract invoke --id "$CONTRACT_ID" --network $NET "$@"; }
 RULES='{"contact_limit":"100000000","small_limit":"1000000000","small_delay":120,"large_delay":86400}'
 
 step "Turning on Airlock for the owner, with the friend as guardian"
-call --source $OWNER -- setup --owner "$OWNER_ADDR" --rules "$RULES" --guardian "$FRIEND_ADDR"
+if [ "$(call --source $OWNER -- get_account --owner "$OWNER_ADDR")" = "null" ]; then
+  # The guardian is optional in the contract, so the CLI wants it as JSON (in quotes).
+  call --source $OWNER -- setup --owner "$OWNER_ADDR" --rules "$RULES" --guardian "\"$FRIEND_ADDR\""
+else
+  echo "Already turned on for this owner"
+fi
 
 step "Sending 5 XLM to a new address (it waits 2 minutes)"
-ID1=$(call --source $OWNER -- send --owner "$OWNER_ADDR" --token "$XLM" --to "$SHOP_ADDR" --amount 50000000 --min_delay 0)
+ID1=$(call --source $OWNER -- send --owner "$OWNER_ADDR" --token "$XLM" --to "$SHOP_ADDR" --amount 50000000 --min_delay 0 | tr -d '"')
 echo "transfer id: $ID1"
 call --source $OWNER -- get_transfer --id "$ID1"
 
 step "Sending 50 XLM, then the guardian cancels it (money goes back to the owner)"
-ID2=$(call --source $OWNER -- send --owner "$OWNER_ADDR" --token "$XLM" --to "$SHOP_ADDR" --amount 500000000 --min_delay 0)
+ID2=$(call --source $OWNER -- send --owner "$OWNER_ADDR" --token "$XLM" --to "$SHOP_ADDR" --amount 500000000 --min_delay 0 | tr -d '"')
 call --source $FRIEND -- cancel --caller "$FRIEND_ADDR" --id "$ID2"
 call --source $OWNER -- get_transfer --id "$ID2"
 

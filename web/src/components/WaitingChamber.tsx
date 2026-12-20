@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Waiting } from '../airlock'
 import { formatAmount, formatClock, formatWait } from '../format'
 import { prefersReducedMotion, useNow } from '../hooks'
-import { canConfirm, paymentLink } from '../path'
+import { paymentLink } from '../path'
 import { AddressText } from './AddressText'
 import { Chamber, Ring, type Exit } from './Chamber'
 
@@ -10,7 +10,7 @@ const EXIT_MS = 1100
 
 interface Props {
   payments: Waiting[]
-  confirmLimit: bigint
+  names: Record<string, string>
   busy: boolean
   /** Both resolve to true when the network accepted the action. */
   onCancel: (p: Waiting) => Promise<boolean>
@@ -19,7 +19,7 @@ interface Props {
   onSettled: () => Promise<void>
 }
 
-export function WaitingChamber({ payments, confirmLimit, busy, onCancel, onRelease, onSettled }: Props) {
+export function WaitingChamber({ payments, names, busy, onCancel, onRelease, onSettled }: Props) {
   const now = useNow()
   const [leaving, setLeaving] = useState<{ id: bigint; exit: Exit } | null>(null)
   const [copied, setCopied] = useState<bigint | null>(null)
@@ -63,6 +63,8 @@ export function WaitingChamber({ payments, confirmLimit, busy, onCancel, onRelea
                 <div className="item">
                   <p className="amount">{formatAmount(p.amount)} XLM</p>
                   <p>{over ? 'The wait is over. It can be released.' : `Can leave in ${formatWait(left)}`}</p>
+                  {p.held && !over && <p>Something looked unusual, so the receiver cannot skip this wait.</p>}
+                  {names[p.to] && <p className="name">{names[p.to]}</p>}
                   <AddressText address={p.to} />
                 </div>
                 <div className="buttons">
@@ -74,7 +76,7 @@ export function WaitingChamber({ payments, confirmLimit, busy, onCancel, onRelea
                       Release it now
                     </button>
                   ) : (
-                    canConfirm(p, confirmLimit) && (
+                    p.confirmable && (
                       <button className="second" onClick={() => copy(p)}>
                         {copied === p.id ? 'Link copied' : 'Copy link for receiver'}
                       </button>

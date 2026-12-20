@@ -6,6 +6,8 @@ import { formatWait } from '../format'
 const DAY = 86_400n
 const XLM = 10_000_000n
 const SMALL_LIMIT = 100n
+/** All new addresses together can confirm this much in 24 hours. */
+const CONFIRM_TOTAL = 200n
 
 const WAITS = [
   { seconds: 120n, note: 'For trying Airlock out' },
@@ -43,6 +45,7 @@ export function TurnOn({ me, busy, onTurnOn }: Props) {
         small_delay: wait,
         large_delay: DAY,
         confirm_limit: confirm ? limit : 0n,
+        confirm_total: confirm ? CONFIRM_TOTAL * XLM : 0n,
       },
       address || undefined,
     )
@@ -73,7 +76,8 @@ export function TurnOn({ me, busy, onTurnOn }: Props) {
             <span>
               <strong>Let the receiver confirm to skip the wait</strong>
               <span className="hint">
-                Only up to {SMALL_LIMIT.toString()} XLM. This catches wrong addresses, but a scammer could confirm too.
+                In 24 hours, up to {SMALL_LIMIT.toString()} XLM per person and {CONFIRM_TOTAL.toString()} XLM for all new
+                addresses. This catches wrong addresses, but a scammer could confirm too.
               </span>
             </span>
           </label>

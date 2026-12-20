@@ -1,4 +1,4 @@
-import type { Account, AirlockApi, Waiting } from '../airlock'
+import type { Account, AirlockApi, Contact, Waiting } from '../airlock'
 import { formatAmount } from '../format'
 import { SendForm } from './SendForm'
 import { TurnOn } from './TurnOn'
@@ -10,12 +10,14 @@ interface Props {
   account: Account | null
   balance: bigint
   waiting: Waiting[]
+  contacts: Contact[]
+  names: Record<string, string>
   busy: boolean
   run: (label: string, done: string, action: () => Promise<string | void>) => Promise<boolean>
   refresh: () => Promise<void>
 }
 
-export function OwnerPage({ me, api, account, balance, waiting, busy, run, refresh }: Props) {
+export function OwnerPage({ me, api, account, balance, waiting, contacts, names, busy, run, refresh }: Props) {
   if (!account) {
     return (
       <TurnOn
@@ -33,7 +35,7 @@ export function OwnerPage({ me, api, account, balance, waiting, busy, run, refre
     <WaitingChamber
       key="chamber"
       payments={waiting}
-      confirmLimit={account.rules.confirm_limit}
+      names={names}
       busy={busy}
       onSettled={refresh}
       onCancel={(p) =>
@@ -51,14 +53,16 @@ export function OwnerPage({ me, api, account, balance, waiting, busy, run, refre
       balance={balance}
       rules={account.rules}
       busy={busy}
-      quote={api.quote}
-      onSend={async (to, amount, wait) => {
+      contacts={contacts}
+      names={names}
+      check={api.check}
+      onSend={async (to, amount, hold, instant) => {
         const sent = await run(
           'Sending…',
-          wait > 0
-            ? `${formatAmount(amount)} XLM is in the airlock.`
-            : `${formatAmount(amount)} XLM has been paid to your trusted contact.`,
-          () => api.send(to, amount),
+          instant
+            ? `${formatAmount(amount)} XLM has been paid to your trusted contact.`
+            : `${formatAmount(amount)} XLM is in the airlock.`,
+          () => api.send(to, amount, hold),
         )
         void refresh() // do not wait: the form must clear now, not while the next payment is being typed
         return sent

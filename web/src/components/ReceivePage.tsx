@@ -3,7 +3,7 @@ import { findPayment, PENDING, RELEASED, type Waiting } from '../airlock'
 import { explainError } from '../errors'
 import { formatAmount, formatClock, formatWait } from '../format'
 import { prefersReducedMotion, useNow } from '../hooks'
-import { canConfirm, parsePaymentLink } from '../path'
+import { parsePaymentLink } from '../path'
 import { AddressText } from './AddressText'
 import { Chamber, Ring } from './Chamber'
 import { ConnectButtons } from './ConnectButtons'
@@ -66,8 +66,7 @@ export function ReceivePage({ linkId, address, busy, onExtension, onPractice, on
     setLeaving(false)
   }
 
-  const result = found !== null && found !== 'loading' && 'payment' in found ? found : null
-  const payment = result?.payment
+  const payment = found !== null && found !== 'loading' && 'id' in found ? found : undefined
   const waiting = payment?.status === PENDING
   const left = payment ? Number(payment.release_at) - now : 0
   const total = payment ? Number(payment.release_at - payment.created_at) : 1
@@ -145,7 +144,7 @@ export function ReceivePage({ linkId, address, busy, onExtension, onPractice, on
                       <button disabled={busy || !address} onClick={() => finish(payment, onRelease)}>
                         Collect it now
                       </button>
-                    ) : !canConfirm(payment, result.confirmLimit) ? (
+                    ) : !payment.confirmable ? (
                       <p>This payment cannot be confirmed early. Come back when the wait is over.</p>
                     ) : !address ? (
                       <p>Connect your wallet to confirm.</p>

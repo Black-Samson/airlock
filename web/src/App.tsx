@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logo from '../brand/logo-dark.svg'
-import { connectAirlock, getBalance, type Account, type AirlockApi, type Waiting } from './airlock'
+import { connectAirlock, getBalance, type Account, type AirlockApi, type Contact, type Waiting } from './airlock'
 import { AddressText } from './components/AddressText'
+import { ContactsPage } from './components/ContactsPage'
 import { Home } from './components/Home'
 import { OwnerPage } from './components/OwnerPage'
 import { ReceivePage } from './components/ReceivePage'
@@ -9,6 +10,7 @@ import { CONTRACT_ID, EXPLORER_TX } from './config'
 import { explainError } from './errors'
 import { formatAmount, formatBalance } from './format'
 import { useHash } from './hooks'
+import { readNames, saveName } from './names'
 import { parsePaymentLink } from './path'
 import { connectExtension, getTestXlm, openPracticeAccount, WalletError, type Wallet } from './wallet'
 
@@ -18,6 +20,7 @@ interface Snapshot {
   account: Account | null
   balance: bigint | null
   waiting: Waiting[]
+  contacts: Contact[]
 }
 interface Notice {
   kind: 'good' | 'bad'
@@ -27,7 +30,8 @@ interface Notice {
 
 export function App() {
   const hash = useHash()
-  const receiving = hash.startsWith('#/receive')
+  const page = hash.startsWith('#/receive') ? 'receive' : hash === '#/contacts' ? 'contacts' : 'send'
+  const [names, setNames] = useState(readNames)
   const [session, setSession] = useState<{ wallet: Wallet; api: AirlockApi } | null>(null)
   const [data, setData] = useState<Snapshot | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -38,13 +42,14 @@ export function App() {
   const load = useCallback(async () => {
     if (!session) return
     const turn = ++latest.current
-    const [account, balance, waiting] = await Promise.all([
+    const [account, balance, waiting, contacts] = await Promise.all([
       session.api.account(),
       getBalance(session.wallet.address),
       session.api.waiting(),
+      session.api.contacts(),
     ])
     // A slower, older answer must not overwrite a newer one.
-    if (turn === latest.current) setData({ account, balance, waiting })
+    if (turn === latest.current) setData({ account, balance, waiting, contacts })
   }, [session])
   // After an action, a failed refresh is not worth an error: the timer tries again.
   const refresh = useCallback(() => load().catch(() => {}), [load])
@@ -77,6 +82,9 @@ export function App() {
     if (busy || notice) live.current?.scrollIntoView({ block: 'nearest' })
   }, [busy, notice])
 
+  // A message about one page makes no sense on the next.
+  useEffect(() => setNotice(null), [hash])
+
   const connect = (open: () => Promise<Wallet> | Wallet) =>
     run('Connecting…', null, async () => {
       const wallet = await open()
@@ -105,11 +113,14 @@ export function App() {
             <img src={logo} alt="Airlock" className="logo" />
           </a>
           <nav aria-label="Main">
-            <a href="#/" aria-current={receiving ? undefined : 'page'}>
+            <a href="#/" aria-current={page === 'send' ? 'page' : undefined}>
               Send
             </a>
-            <a href="#/receive" aria-current={receiving ? 'page' : undefined}>
+            <a href="#/receive" aria-current={page === 'receive' ? 'page' : undefined}>
               Receive
+            </a>
+            <a href="#/contacts" aria-current={page === 'contacts' ? 'page' : undefined}>
+              Contacts
             </a>
           </nav>
           <p>Test network. No real money.</p>
@@ -163,7 +174,7 @@ export function App() {
           )}
         </div>
 
-        {receiving ? (
+        {page === 'receive' ? (
           <ReceivePage
             key={hash}
             linkId={parsePaymentLink(hash)}
@@ -188,6 +199,36 @@ export function App() {
           <Home {...connectProps} />
         ) : !data ? (
           <p className="loading">Loading your account…</p>
+        ) : page === 'contacts' ? (
+          <ContactsPage
+            me={session.wallet.address}
+            rules={data.account?.rules ?? null}
+            contacts={data.contacts}
+            names={names}
+            busy={busy !== null}
+            lookAlike={session.api.lookAlike}
+            onAdd={async (address, name) => {
+              const ok = await run('Adding the contact…', 'Added. They become a trusted contact in 24 hours.', () =>
+                session.api.addContact(address),
+              )
+              if (ok) {
+                saveName(address, name)
+                setNames(readNames())
+              }
+              void refresh()
+              return ok
+            }}
+            onRemove={async (address) => {
+              const ok = await run('Removing the contact…', 'Removed. Payments to them wait again.', () =>
+                session.api.removeContact(address),
+              )
+              if (ok) {
+                saveName(address, '')
+                setNames(readNames())
+              }
+              await refresh()
+            }}
+          />
         ) : (
           <OwnerPage
             me={session.wallet.address}
@@ -195,6 +236,8 @@ export function App() {
             account={data.account}
             balance={data.balance ?? 0n}
             waiting={data.waiting}
+            contacts={data.contacts}
+            names={names}
             busy={busy !== null}
             run={run}
             refresh={refresh}
@@ -202,7 +245,10 @@ export function App() {
         )}
       </main>
       <footer className="column">
-        <p>Airlock is a hackathon project. It has not been audited, so it only runs on the Stellar test network.</p>
+        <p>
+          Runs on the Stellar test network with testnet XLM: free test money with no value. Airlock is a hackathon
+          project and has not been audited, so never use it with real funds.
+        </p>
       </footer>
     </>
   )

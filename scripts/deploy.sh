@@ -50,8 +50,9 @@ call() { stellar contract invoke --id "$CONTRACT_ID" --network $NET "$@"; }
 
 # Demo rules, in stroops (1 XLM = 10,000,000):
 #   contacts instant up to 10 XLM, small payments up to 100 XLM wait 2 minutes,
-#   bigger payments wait 24 hours. The receiver can confirm up to 100 XLM. Real users would pick longer waits.
-RULES='{"contact_limit":"100000000","small_limit":"1000000000","small_delay":120,"large_delay":86400,"confirm_limit":"1000000000"}'
+#   bigger payments wait 24 hours. A receiver can confirm up to 100 XLM,
+#   all new addresses together up to 200 XLM. Real users would pick longer waits.
+RULES='{"contact_limit":"100000000","small_limit":"1000000000","small_delay":120,"large_delay":86400,"confirm_limit":"1000000000","confirm_total":"2000000000"}'
 
 step "Turning on Airlock for the owner, with the friend as guardian"
 if [ "$(call --source $OWNER -- get_account --owner "$OWNER_ADDR")" = "null" ]; then
@@ -78,7 +79,11 @@ call --source $OWNER -- get_transfer --id "$ID3"
 
 step "Waiting 2 minutes, then anyone releases the first payment"
 sleep 125
-call --source $SHOP -- release --id "$ID1"
+for try in 1 2 3; do # the test network is sometimes slow to answer
+  call --source $SHOP -- release --id "$ID1" && break
+  [ "$try" = 3 ] && exit 1
+  sleep 5
+done
 call --source $OWNER -- get_transfer --id "$ID1"
 
 step "Done. Contract id saved in .contract-id"

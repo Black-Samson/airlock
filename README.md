@@ -139,6 +139,20 @@ For alerts in the browser, put `VITE_WATCHER_URL=http://localhost:8787` in `web/
 
 For alerts on Telegram, make a bot with [@BotFather](https://t.me/BotFather) and put its token in `watcher/.env` (secret, never commit it). Put the bot's name in `web/.env` as `VITE_TELEGRAM_BOT`, and the guardian page shows "Get alerts on Telegram". Alerts only contain links: cancelling and approving still needs the guardian's own wallet. Run one watcher per bot.
 
+### 6. Host the watcher (optional)
+
+The `Dockerfile` in the repo root builds the watcher. Most hosts build it by themselves, Railway included. Settings:
+
+| Variable | Value |
+|---|---|
+| `CONTRACT_ID` | the contract above |
+| `PORT` | `8787`, and point the public domain at it |
+| `APP_URL` | where the web app runs; only that site can turn on browser alerts |
+| `TELEGRAM_BOT_TOKEN` | optional, secret |
+| `ONLY_OWNERS` | optional |
+
+Mount a volume at `/data`. Without one, the keeper account and every alert sign-up are lost on each deploy.
+
 ## Contract functions
 
 | Function | Who signs | What it does |

@@ -37,6 +37,8 @@ The main flows were also run end to end in separate automated browsers against t
 4. **Demo video.**
 5. **DoraHacks submission.**
 
+**After the video** (the user's plan): make `apply_change` owner-only (one line and a test), then redeploy. A new contract starts empty, so update `VITE_CONTRACT_ID`, the watcher's `CONTRACT_ID`, the README and this file.
+
 If there is time: a screen for changing rules and for changing or removing the guardian (the contract already supports both).
 
 ## Known issues

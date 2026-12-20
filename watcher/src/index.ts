@@ -29,17 +29,36 @@ state.vapid ??= newVapidKeys()
 const save = () => saveState(file, state)
 save()
 
+/** Hosts restart a program that stops only a few times, so a slow network at startup must not stop it. */
+async function patiently<T>(what: string, job: () => Promise<T>): Promise<T> {
+  for (let pause = 5; ; pause = Math.min(pause * 2, 300)) {
+    try {
+      return await job()
+    } catch (e) {
+      console.error(`${what} failed, trying again in ${pause} seconds: ${e instanceof Error ? e.message : e}`)
+      await sleep(pause * 1000)
+    }
+  }
+}
+
 const keeper = Keypair.fromSecret(state.keeperSecret)
-await fundIfNew(keeper.publicKey())
+await patiently('Funding the keeper account', () => fundIfNew(keeper.publicKey()))
 
 const watcher = createWatcher({
   state,
-  chain: await connectChain(CONTRACT_ID, keeper),
+  chain: await patiently('Connecting to Stellar', () => connectChain(CONTRACT_ID, keeper)),
   telegram: TELEGRAM_BOT_TOKEN ? connectTelegram(TELEGRAM_BOT_TOKEN) : undefined,
   push: connectPush(state.vapid, APP_URL),
   appUrl: APP_URL,
   onlyOwners: ONLY_OWNERS.split(',').map((o) => o.trim()).filter(Boolean),
 })
+// Hosts stop the program with SIGTERM when they deploy a new version.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    save()
+    process.exit(0)
+  })
+}
 console.log(`Watching ${CONTRACT_ID}. Keeper account: ${keeper.publicKey()}`)
 console.log(TELEGRAM_BOT_TOKEN ? 'Telegram alerts are on.' : 'No TELEGRAM_BOT_TOKEN, so no Telegram alerts.')
 

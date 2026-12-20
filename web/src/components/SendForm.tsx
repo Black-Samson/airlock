@@ -84,7 +84,7 @@ export function SendForm({ me, balance, rules, busy, contacts, names, check, onS
   const showAmountError = amountError && (tried || (amount !== null && amount > balance))
 
   return (
-    <section className="send-side">
+    <section>
       <h2>Send a payment</h2>
       <form onSubmit={submit} noValidate>
         {contacts.length > 0 && (

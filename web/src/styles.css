@@ -303,3 +303,4 @@ select { width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; border: 2px sol
 .site-footer ul { margin: 0; padding: 0; list-style: none; }
 .site-footer a { display: inline-block; min-height: 0; padding: 0.4rem 0; text-underline-offset: 3px; color: #fff; font-weight: 600; }
 .site-footer a:hover { text-decoration: underline; }
+.room li.target { outline: 3px solid var(--mint); outline-offset: 0.75rem; border-radius: 0.25rem; }

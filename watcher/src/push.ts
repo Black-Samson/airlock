@@ -36,17 +36,17 @@ export const webChat = (endpoint: string) => `web:${createHash('sha256').update(
 export const newVapidKeys = (): VapidKeys => generateVAPIDKeys()
 
 export interface Push {
-  send(to: Subscription, text: string, owner?: string): Promise<Delivery>
+  send(to: Subscription, text: string, owner?: string, payment?: number): Promise<Delivery>
 }
 
 export function connectPush(keys: VapidKeys, appUrl: string): Push {
   // Push services want a contact address. It has to be https or an email.
   const subject = appUrl.startsWith('https://') ? appUrl : 'https://example.com'
   return {
-    send: async (to, text, owner) => {
+    send: async (to, text, owner, payment) => {
       const [title, ...rest] = text.split('\n')
       try {
-        await sendNotification(to, JSON.stringify({ title, body: rest.join('\n').trim(), owner }), {
+        await sendNotification(to, JSON.stringify({ title, body: rest.join('\n').trim(), owner, payment }), {
           vapidDetails: { subject, ...keys },
           TTL: 24 * 60 * 60,
           urgency: 'high',

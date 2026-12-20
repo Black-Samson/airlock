@@ -43,9 +43,28 @@ export function describePath(
 
 export const guardianLink = (owner: string) => `${location.origin}${location.pathname}#/guardian/${owner}`
 
+export type GuardianAction = 'cancel' | 'approve'
+/** A payment the guardian came to cancel or approve, from a button in an alert. */
+export interface GuardianTarget {
+  id: bigint
+  action: GuardianAction
+}
+
+/** The part after "#": the guardian page, optionally aimed at one payment. */
+export const guardianPath = (owner: string, target?: { id: number | bigint; action: GuardianAction }) =>
+  `/guardian/${owner}${target ? `/${target.id}/${target.action}` : ''}`
+
+const GUARDIAN_LINK = /^(?:\S*#\/guardian\/)?(G[A-Z2-7]{55})(?:\/(\d{1,18})\/(cancel|approve))?$/
+
 /** Accepts a whole guardian link or just the owner's address. */
 export function parseGuardianLink(text: string): string | null {
-  return /^(?:\S*#\/guardian\/)?(G[A-Z2-7]{55})$/.exec(text.trim())?.[1] ?? null
+  return GUARDIAN_LINK.exec(text.trim())?.[1] ?? null
+}
+
+/** The payment and action in a guardian link from an alert, if any. */
+export function parseGuardianTarget(text: string): GuardianTarget | null {
+  const match = GUARDIAN_LINK.exec(text.trim())
+  return match?.[2] ? { id: BigInt(match[2]), action: match[3] as GuardianAction } : null
 }
 
 export const paymentLink = (id: bigint) => `${location.origin}${location.pathname}#/receive/${id}`

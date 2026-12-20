@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { describeChange } from './change'
-import { parseGuardianLink } from './path'
+import { guardianPath, parseGuardianLink, parseGuardianTarget } from './path'
 
 const A = 'GDJDLONTBAMVJCEIZSAM7RZ3C5ORKA6SX4QR6UVQRUFN35N3SBSKN6CZ'
 const rules = {
@@ -25,5 +25,13 @@ it('lists only what a change would do, in plain words', () => {
 it('reads guardian links', () => {
   expect(parseGuardianLink(` https://airlock.example/#/guardian/${A} `)).toBe(A)
   expect(parseGuardianLink(A)).toBe(A)
-  for (const bad of ['', 'G123', `#/receive/${A}`, `${A}X`]) expect(parseGuardianLink(bad)).toBeNull()
+  for (const bad of ['', 'G123', `#/receive/${A}`, `${A}X`, `#/guardian/${A}/7/steal`]) expect(parseGuardianLink(bad)).toBeNull()
+})
+
+it('reads the payment and action from an alert button', () => {
+  const link = `https://airlock.example/#${guardianPath(A, { id: 82, action: 'approve' })}`
+  expect(parseGuardianLink(link)).toBe(A)
+  expect(parseGuardianTarget(link)).toEqual({ id: 82n, action: 'approve' })
+  expect(parseGuardianTarget(`#/guardian/${A}/9/cancel`)).toEqual({ id: 9n, action: 'cancel' })
+  expect(parseGuardianTarget(`#/guardian/${A}`)).toBeNull()
 })

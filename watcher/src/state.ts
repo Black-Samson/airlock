@@ -28,6 +28,8 @@ export interface Message {
   at: number
   /** The owner whose guardian page the message links to. */
   owner?: string
+  /** The payment it is about, for the Cancel and Approve buttons. */
+  payment?: number
 }
 export interface State {
   /** The first payment number not looked at yet. */

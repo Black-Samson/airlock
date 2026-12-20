@@ -4,7 +4,7 @@ import { TELEGRAM_BOT, WATCHER_URL } from '../config'
 import { explainError } from '../errors'
 import { formatAmount, formatWait } from '../format'
 import { useNow } from '../hooks'
-import { parseGuardianLink } from '../path'
+import { guardianPath, parseGuardianLink, type GuardianTarget } from '../path'
 import { AddressText } from './AddressText'
 import { ConnectButtons } from './ConnectButtons'
 import { ContactList } from './ContactList'
@@ -17,6 +17,8 @@ const REMEMBER = 'airlock.guarding'
 interface Props {
   /** The owner from the page address, if there is one. */
   owner: string | null
+  /** A payment to cancel or approve, from a button in an alert. */
+  target: GuardianTarget | null
   me: string | null
   api: AirlockApi | null
   busy: boolean
@@ -25,7 +27,7 @@ interface Props {
   onPractice: () => void
 }
 
-export function GuardianPage({ owner, me, api, busy, run, onExtension, onPractice }: Props) {
+export function GuardianPage({ owner, target, me, api, busy, run, onExtension, onPractice }: Props) {
   const now = useNow()
   const [text, setText] = useState(owner ?? localStorage.getItem(REMEMBER) ?? '')
   const [error, setError] = useState('')
@@ -59,7 +61,7 @@ export function GuardianPage({ owner, me, api, busy, run, onExtension, onPractic
     if (!address)
       return setError('This is not a guardian link or a Stellar address. Ask the person you protect to send it again.')
     setError('')
-    location.hash = `#/guardian/${address}`
+    location.hash = `#${guardianPath(address)}`
   }
 
   if (!owner || !data?.account || !isGuardian || !api) {
@@ -145,8 +147,14 @@ export function GuardianPage({ owner, me, api, busy, run, onExtension, onPractic
           </button>
         </section>
       )}
+      {target && !data.waiting.some((p) => p.id === target.id) && (
+        <p className="notice change">
+          Payment {target.id.toString()} is no longer waiting: it has already gone through or been cancelled.
+        </p>
+      )}
       <div className="split owner">
         <WaitingChamber
+          target={target}
           role="guardian"
           payments={data.waiting}
           busy={busy}

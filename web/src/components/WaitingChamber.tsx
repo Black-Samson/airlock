@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Waiting } from '../airlock'
 import { formatAmount, formatClock, formatWait } from '../format'
 import { prefersReducedMotion, useNow } from '../hooks'
-import { paymentLink } from '../path'
+import { paymentLink, type GuardianTarget } from '../path'
 import { AddressText } from './AddressText'
 import { Chamber, Ring, type Exit } from './Chamber'
 
@@ -22,6 +22,8 @@ interface Props {
   onApprove?: (p: Waiting) => Promise<boolean>
   /** Called once the payment has visibly left through its door. */
   onSettled: () => Promise<void>
+  /** Guardian only: the payment an alert button pointed at. */
+  target?: GuardianTarget | null
 }
 
 export function WaitingChamber({
@@ -34,11 +36,26 @@ export function WaitingChamber({
   onCancelAll,
   onApprove,
   onSettled,
+  target = null,
 }: Props) {
   const now = useNow()
   const [leaving, setLeaving] = useState<{ id: bigint | 'all'; exit: Exit } | null>(null)
   const [approving, setApproving] = useState<bigint | null>(null)
   const [copied, setCopied] = useState<bigint | null>(null)
+  const aimed = useRef(false)
+
+  // Coming from an alert: show that payment, and open the approve question. Cancelling still takes a press.
+  const aimedAt = target && payments.some((p) => p.id === target.id) ? target : null
+  useEffect(() => {
+    if (!aimedAt || aimed.current) return
+    aimed.current = true
+    if (aimedAt.action === 'approve' && onApprove) setApproving(aimedAt.id)
+    const item = document.getElementById(`payment-${aimedAt.id}`)
+    item?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    // Focus the safe choice: Cancel, or "Keep it waiting" once the approve question shows.
+    const safe = aimedAt.action === 'cancel' ? 'button.stop' : '.buttons button.second'
+    requestAnimationFrame(() => item?.querySelector<HTMLButtonElement>(safe)?.focus({ preventScroll: true }))
+  }, [aimedAt, onApprove])
 
   const finish = async (id: bigint | 'all', exit: Exit, action: () => Promise<boolean>) => {
     if (await action()) {
@@ -85,7 +102,11 @@ export function WaitingChamber({
             const over = left <= 0
             const state = leaving && (leaving.id === 'all' || leaving.id === p.id) ? leaving.exit : ''
             return (
-              <li key={p.id.toString()} className={state}>
+              <li
+                key={p.id.toString()}
+                id={`payment-${p.id}`}
+                className={[state, aimedAt?.id === p.id ? 'target' : ''].join(' ').trim() || undefined}
+              >
                 <Ring left={left / Number(p.release_at - p.created_at)}>
                   <strong className="clock">{over ? 'Ready' : formatClock(left)}</strong>
                 </Ring>
@@ -93,6 +114,9 @@ export function WaitingChamber({
                   <p className="amount">{formatAmount(p.amount)} XLM</p>
                   <p>{over ? 'The wait is over. It can be released.' : `Can leave in ${formatWait(left)}`}</p>
                   {p.held && !over && <p>Something looked unusual, so the receiver cannot skip this wait.</p>}
+                  {aimedAt?.id === p.id && aimedAt.action === 'cancel' && (
+                    <p className="name">You came here to cancel this payment.</p>
+                  )}
                   {names[p.to] && <p className="name">{names[p.to]}</p>}
                   <AddressText address={p.to} />
                 </div>

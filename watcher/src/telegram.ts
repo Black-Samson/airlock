@@ -5,9 +5,16 @@ export interface Update {
   message?: { text?: string; chat: { id: number; type: string } }
 }
 
+/** A button that opens a web page. */
+export interface LinkButton {
+  text: string
+  url: string
+}
+
 export interface Telegram {
   updates(offset: number): Promise<Update[]>
-  send(chat: string, text: string, link?: string): Promise<Delivery>
+  /** The last button goes on a line of its own. */
+  send(chat: string, text: string, buttons?: LinkButton[]): Promise<Delivery>
 }
 
 const POLL_SECONDS = 25
@@ -28,14 +35,17 @@ export function connectTelegram(token: string): Telegram {
       if (!json.ok) throw new Error(`Telegram: ${json.description}`)
       return json.result as Update[]
     },
-    send: async (chat, text, link) => {
-      // Telegram refuses buttons that do not go to an https address.
-      const button = link?.startsWith('https://')
+    send: async (chat, text, buttons = []) => {
+      // Telegram refuses buttons that do not go to an https address: then the page's address goes in the text.
+      const asButtons = buttons.length > 0 && buttons.every((b) => b.url.startsWith('https://'))
+      const page = buttons.at(-1)
       const { status, json } = await call('sendMessage', {
         chat_id: chat,
-        text: link && !button ? `${text}\n\n${link}` : text,
+        text: page && !asButtons ? `${text}\n\n${page.text}: ${page.url}` : text,
         link_preview_options: { is_disabled: true },
-        ...(button && { reply_markup: { inline_keyboard: [[{ text: 'Open the guardian page', url: link }]] } }),
+        ...(asButtons && {
+          reply_markup: { inline_keyboard: [buttons.slice(0, -1), [page!]].filter((row) => row.length > 0) },
+        }),
       })
       if (json.ok) return 'sent'
       console.error(`Telegram did not accept a message: ${json.description}`)

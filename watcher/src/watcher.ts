@@ -1,9 +1,9 @@
-import { parseGuardianLink } from '../../web/src/path'
+import { guardianPath, parseGuardianLink } from '../../web/src/path'
 import { PENDING, type Chain, type Transfer } from './chain'
 import { changeAlert, contactAlert, following, HELP, paymentAlert, reminder } from './messages'
 import { webChat, type Push, type Subscription } from './push'
 import type { Delivery, Message, State } from './state'
-import type { Telegram, Update } from './telegram'
+import type { LinkButton, Telegram, Update } from './telegram'
 
 /** Payment numbers looked up at the same time. */
 const BATCH = 10
@@ -55,7 +55,7 @@ export function createWatcher({
   function found(id: number, t: Transfer) {
     if (t.status !== PENDING) return
     state.open[id] = { owner: t.owner, releaseAt: Number(t.release_at), tries: 0, retryAt: 0 }
-    for (const chat of chatsOf(t.owner)) tell({ chat, text: paymentAlert(t, now()), owner: t.owner })
+    for (const chat of chatsOf(t.owner)) tell({ chat, text: paymentAlert(t, now()), owner: t.owner, payment: id })
   }
 
   /** Payments are numbered 1, 2, 3…, so reading on until there is no next one finds them all. */
@@ -113,14 +113,27 @@ export function createWatcher({
     }
   }
 
-  async function send({ chat, text, owner }: Message): Promise<Delivery> {
+  /** Each opens the guardian page; Cancel and Approve also point it at the payment. Nothing happens without a press there. */
+  function buttons({ owner, payment }: Message): LinkButton[] {
+    if (!owner) return []
+    const page = (path: string) => `${appUrl.replace(/\/$/, '')}/#${path}`
+    const open = { text: 'Open guardian page', url: page(guardianPath(owner)) }
+    if (payment === undefined) return [open]
+    return [
+      { text: 'Cancel it', url: page(guardianPath(owner, { id: payment, action: 'cancel' })) },
+      { text: 'Approve', url: page(guardianPath(owner, { id: payment, action: 'approve' })) },
+      open,
+    ]
+  }
+
+  async function send(message: Message): Promise<Delivery> {
+    const { chat, text, owner, payment } = message
     if (chat.startsWith('web:')) {
       const to = state.browsers[chat]
       if (!to) return 'gone'
-      return push ? push.send(to, text, owner) : 'retry'
+      return push ? push.send(to, text, owner, payment) : 'retry'
     }
-    const link = owner && `${appUrl.replace(/\/$/, '')}/#/guardian/${owner}`
-    return telegram ? telegram.send(chat, text, link) : 'retry'
+    return telegram ? telegram.send(chat, text, buttons(message)) : 'retry'
   }
 
   let delivering = false

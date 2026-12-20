@@ -14,15 +14,24 @@ self.addEventListener('push', (event) => {
       body: alert.body || 'Open Airlock to see what is waiting.',
       icon: '/icon-192.png',
       requireInteraction: true, // it may be about money leaving, so it should not vanish by itself
-      data: { owner: alert.owner },
+      data: { owner: alert.owner, payment: alert.payment },
+      // Like the Telegram buttons: each opens the guardian page, and nothing happens without a press there.
+      actions:
+        alert.payment !== undefined
+          ? [
+              { action: 'cancel', title: 'Cancel it' },
+              { action: 'approve', title: 'Approve' },
+            ]
+          : [],
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const { owner } = event.notification.data || {}
-  const page = `${self.registration.scope}#/guardian${owner ? `/${owner}` : ''}`
+  const { owner, payment } = event.notification.data || {}
+  const target = owner && payment !== undefined && event.action ? `/${payment}/${event.action}` : ''
+  const page = `${self.registration.scope}#/guardian${owner ? `/${owner}${target}` : ''}`
   event.waitUntil(
     self.clients.matchAll({ type: 'window' }).then((open) => {
       const same = open.find((client) => client.url === page)

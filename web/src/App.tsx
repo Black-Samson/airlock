@@ -16,7 +16,7 @@ import { explainError } from './errors'
 import { formatAmount, formatBalance } from './format'
 import { useHash } from './hooks'
 import { readNames, saveName } from './names'
-import { parseGuardianLink, parsePaymentLink } from './path'
+import { parseGuardianLink, parseGuardianTarget, parsePaymentLink } from './path'
 import { connectExtension, getTestXlm, openPracticeAccount, WalletError, type Wallet } from './wallet'
 
 const REFRESH_MS = 10_000
@@ -199,6 +199,7 @@ export function App() {
           <GuardianPage
             key={hash}
             owner={parseGuardianLink(hash)}
+            target={parseGuardianTarget(hash)}
             me={session?.wallet.address ?? null}
             api={session?.api ?? null}
             run={run}

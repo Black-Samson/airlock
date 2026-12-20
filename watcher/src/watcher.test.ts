@@ -21,9 +21,9 @@ function setUp(onlyOwners: string[] = []) {
   const protection: Protection = { guardian: null, change: null, contacts: [] }
   const broken = new Set<number>()
   const released: number[] = []
-  const sent: { chat: string; text: string; link?: string }[] = []
+  const sent: { chat: string; text: string; buttons?: { text: string; url: string }[] }[] = []
   const inbox: Update[] = []
-  const pushed: { to: Subscription; text: string; owner?: string }[] = []
+  const pushed: { to: Subscription; text: string; owner?: string; payment?: number }[] = []
   const net: { delivery: Delivery; push: Delivery; down: boolean } = { delivery: 'sent', push: 'sent', down: false }
   const chain: Chain = {
     transfer: async (id) => transfers[id - 1] ?? null,
@@ -44,14 +44,14 @@ function setUp(onlyOwners: string[] = []) {
     chain,
     telegram: {
       updates: async () => inbox.splice(0),
-      send: async (chat, text, link) => {
-        if (net.delivery === 'sent') sent.push({ chat, text, link })
+      send: async (chat, text, buttons) => {
+        if (net.delivery === 'sent') sent.push({ chat, text, buttons })
         return net.delivery
       },
     },
     push: {
-      send: async (to, text, owner) => {
-        if (net.push === 'sent') pushed.push({ to, text, owner })
+      send: async (to, text, owner, payment) => {
+        if (net.push === 'sent') pushed.push({ to, text, owner, payment })
         return net.push
       },
     },
@@ -138,7 +138,13 @@ describe('alerts', () => {
     await t.watcher.tick()
     expect(t.sent).toHaveLength(2)
     expect(t.sent[1].text).toMatch(/5 XLM is waiting[^]*unusual[^]*in 2 minutes/)
-    expect(t.sent[1].link).toBe(`https://airlock.example/#/guardian/${OWNER}`)
+    const page = `https://airlock.example/#/guardian/${OWNER}`
+    expect(t.sent[1].buttons).toEqual([
+      { text: 'Cancel it', url: `${page}/1/cancel` },
+      { text: 'Approve', url: `${page}/1/approve` },
+      { text: 'Open guardian page', url: page },
+    ])
+    expect(t.sent[0].buttons).toEqual([{ text: 'Open guardian page', url: page }])
   })
   it('only tells people about the owners they follow', async () => {
     const t = setUp()
@@ -251,7 +257,7 @@ describe('browser alerts', () => {
     t.pay()
     await t.watcher.tick()
     expect(t.pushed).toHaveLength(2)
-    expect(t.pushed[1]).toEqual({ to: BROWSER, text: t.sent[1].text, owner: OWNER })
+    expect(t.pushed[1]).toEqual({ to: BROWSER, text: t.sent[1].text, owner: OWNER, payment: 1 })
     t.watcher.unfollowInBrowser(BROWSER, OWNER)
     expect(t.state.browsers).toEqual({})
     t.pay()

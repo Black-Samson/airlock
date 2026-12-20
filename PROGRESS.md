@@ -45,7 +45,7 @@ If there is time: a screen for changing rules and for changing or removing the g
 ## Known issues
 
 - **The hosted watcher only releases the demo owner's payments** (`ONLY_OWNERS` on Railway). Add any practice account used for filming, or empty it after the video.
-- **Alerts are untested on real devices:** no real Telegram bot and no real phone or browser notification yet. Google's push server did answer the watcher.
+- **Browser alerts are untested on a real device.** A Telegram alert did reach a real phone. Google's push server did answer the watcher.
 - **`apply_change` in the contract accepts anyone's call after the 24 hours.** The app offers it only to the owner. To enforce that, add `owner.require_auth()` to `apply_change` at the first redeploy after the video.
 - **No screen makes a weaker change yet,** so the "Apply this change" button only shows for changes made with the Stellar CLI.
 - **The Varial (formerly Freighter) wallet connection is untested.** Only practice accounts have been tried.

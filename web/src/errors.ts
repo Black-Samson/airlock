@@ -10,6 +10,8 @@ const CONTRACT_ERRORS: Record<number, string> = {
   10: 'You have 50 payments waiting, which is the limit. Cancel or release one first.',
   11: 'Enter an amount above 0.',
   14: 'This payment cannot be confirmed early. It will go through when the wait is over.',
+  15: 'The sender’s daily limit for confirming is used up. This payment can still go through after its wait.',
+  16: 'You have 50 contacts, which is the limit. Remove one first.',
   12: 'That is your own address. Enter the address of the person you are paying.',
 }
 

@@ -1,21 +1,40 @@
-import { formatWait } from './format'
+import { formatAmount, formatWait } from './format'
 
 /** What the contract says about a payment before it is sent. */
 export interface Quote {
   wait: number
   contact: boolean
+  /** How much this receiver can still confirm today. */
+  confirmLeft: bigint
 }
 
-export const canConfirm = (p: { amount: bigint; held: boolean }, confirmLimit: bigint) =>
-  !p.held && p.amount <= confirmLimit
+export const canConfirm = (p: { amount: bigint; held: boolean }, confirmLeft: bigint) =>
+  !p.held && p.amount <= confirmLeft
 
-/** Which way a payment will go, in plain words. */
-export function describePath(quote: Quote, amount: bigint, rules: { confirm_limit: bigint; small_limit: bigint }) {
+/** Which way a payment will go, in plain words. `hold` is the wait the risk check asks for, or 0. */
+export function describePath(
+  quote: Quote,
+  amount: bigint,
+  rules: { confirm_limit: bigint; confirm_total: bigint; small_limit: bigint },
+  hold = 0,
+) {
   if (quote.wait === 0) return { title: 'Instant (contact)', detail: 'It goes through at once, so you cannot cancel it.' }
+  if (hold > 0) {
+    return {
+      title: `Waiting ${formatWait(Math.max(hold, quote.wait))} — something looks unusual`,
+      detail: 'You can cancel until it leaves. The receiver cannot skip this wait.',
+    }
+  }
   const title = `Waiting ${formatWait(quote.wait)}`
   const cancel = 'You can cancel until it leaves.'
-  if (amount <= rules.confirm_limit) {
+  if (amount <= quote.confirmLeft) {
     return { title: `${title} — ask the receiver to confirm to skip the wait`, detail: 'You can cancel until they confirm or the wait ends.' }
+  }
+  if (amount <= rules.confirm_limit) {
+    return {
+      title: `${title} — confirming is used up for today`,
+      detail: `In 24 hours, confirmed payments can add up to ${formatAmount(rules.confirm_limit)} XLM per person and ${formatAmount(rules.confirm_total)} XLM for all new addresses. ${cancel}`,
+    }
   }
   if (quote.contact) return { title: `${title} — above your limit for trusted contacts`, detail: cancel }
   if (amount > rules.small_limit) return { title: `${title} — big payment to a new address`, detail: cancel }

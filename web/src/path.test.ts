@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { formatClock } from './format'
 import { canConfirm, describePath, parsePaymentLink } from './path'
 
-const rules = { confirm_limit: 100n, small_limit: 100n }
-const title = (wait: number, contact: boolean, amount: bigint, r = rules) => describePath({ wait, contact }, amount, r).title
+const rules = { confirm_limit: 100n, confirm_total: 200n, small_limit: 100n }
+const title = (wait: number, contact: boolean, amount: bigint, r = rules, confirmLeft = r.confirm_limit) =>
+  describePath({ wait, contact, confirmLeft }, amount, r).title
 
 describe('payment paths', () => {
   it('says which way a payment goes', () => {
@@ -14,6 +15,16 @@ describe('payment paths', () => {
   })
   it('does not offer confirming when it is off', () => {
     expect(title(600, false, 50n, { ...rules, confirm_limit: 0n })).toBe('Waiting 10 minutes — new address')
+  })
+  it('explains when the daily total is used up', () => {
+    expect(title(600, false, 50n, rules, 40n)).toBe('Waiting 10 minutes — confirming is used up for today')
+    expect(title(600, false, 40n, rules, 40n)).toMatch(/ask the receiver/)
+  })
+  it('puts a risk hold first, and never shortens a wait', () => {
+    const held = (wait: number, hold: number) => describePath({ wait, contact: false, confirmLeft: 100n }, 5n, rules, hold)
+    expect(held(600, 86400).title).toBe('Waiting 24 hours — something looks unusual')
+    expect(held(172800, 86400).title).toMatch(/^Waiting 2 days/)
+    expect(held(600, 86400).detail).toMatch(/cannot skip/)
   })
   it('never offers to skip a wait the risk check asked for', () => {
     expect(canConfirm({ amount: 1n, held: true }, 100n)).toBe(false)

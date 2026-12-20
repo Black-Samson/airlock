@@ -1,5 +1,7 @@
 # Airlock
 
+**[Try it live → airlock-wheat.vercel.app](https://airlock-wheat.vercel.app)** (Stellar test network, free test money, nothing to install)
+
 **Instant for normal payments. A safety pause only when something looks wrong.**
 
 Airlock makes crypto payments you can still take back.
@@ -38,6 +40,7 @@ Anyone sending money on Stellar, from a browser, in any country:
 |---|---|
 | Soroban contract (all rules above) | ✅ Done, 34 unit tests (`cargo test`) |
 | Testnet deployment + demo script | ✅ Live on testnet, see [below](#testnet-deployment) |
+| Web app on Vercel: [airlock-wheat.vercel.app](https://airlock-wheat.vercel.app) | ✅ Live, deployed from `main` |
 | Web app: send (shows which way a payment will go), waiting payments, cancel, release, receiver page with confirm | 🟡 Works on testnet with a practice account; run it locally (below). Connecting the Varial (Freighter) wallet is written but not tested yet |
 | Web app: trusted contacts (add, remove, 24-hour countdown) | 🟡 Works on testnet. An instant payment to a contact after the 24 hours is covered by unit tests, not yet tried in the app |
 | Risk check: look-alike address, never-used or new account, unusual amount | ✅ Works on testnet, in the web app ([details](#risk-check)) |

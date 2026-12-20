@@ -1,5 +1,7 @@
 # Progress
 
+**Try it live: [airlock-wheat.vercel.app](https://airlock-wheat.vercel.app)** (web app on Vercel; the watcher runs on Railway)
+
 Last updated: 20 Dec 2026. Deadline: **29 Dec 2026, 20:00 UTC**. Schedule: [PLAN.md](PLAN.md).
 
 > **Do not redeploy the contract until the demo video is filmed.** A new contract starts empty: accounts, waiting payments and contacts are gone, and the demo contact's 24 hours start again.
@@ -31,11 +33,10 @@ The main flows were also run end to end in separate automated browsers against t
 
 ## Left to do
 
-1. **Finish the watcher:** it runs on Railway and releases the demo owner's payments (payment 81, 20 Dec). Still to do: put the Telegram token in Railway, and try Telegram and browser alerts on a real phone.
+1. **Finish the watcher:** it runs on Railway, releases the demo owner's payments (payment 81, 20 Dec), and its Telegram alert reached a real phone (payment 82). Still to do: try the alert buttons and browser alerts on a real phone.
 2. **Modes:** Parent, Business, Trader.
-3. **Deploy the web app** to Vercel and put the link in the README.
-4. **Demo video.**
-5. **DoraHacks submission.**
+3. **Demo video.**
+4. **DoraHacks submission.**
 
 **After the video** (the user's plan): make `apply_change` owner-only (one line and a test), then redeploy. A new contract starts empty, so update `VITE_CONTRACT_ID`, the watcher's `CONTRACT_ID`, the README and this file.
 

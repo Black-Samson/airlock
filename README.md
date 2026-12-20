@@ -34,7 +34,7 @@ Anyone sending money on Stellar, from a browser, in any country:
 | Part | Status |
 |---|---|
 | Soroban contract (all rules above) | ✅ Done, 15 unit tests (`cargo test`) |
-| Testnet deployment + demo script | 🟡 Script written (`scripts/deploy.sh`); contract ID and tx hashes go here after the first run |
+| Testnet deployment + demo script | ✅ Live on testnet, see [below](#testnet-deployment) |
 | Web app (send, waiting list, cancel, guardian page) | ⏳ Planned |
 | Risk check (new account, look-alike address, unusual amount, split payments) | ⏳ Planned |
 | Telegram guardian alerts + auto-release keeper | ⏳ Planned |
@@ -44,10 +44,15 @@ See [PLAN.md](PLAN.md) for the schedule.
 
 ## Testnet deployment
 
-_To be filled after the first deploy:_
+Contract: [`CBB7VRPHSBJULAW6TP7YGJNTPEZTHVQQGREQNVNWYKVAPBRNMDPUARLD`](https://stellar.expert/explorer/testnet/contract/CBB7VRPHSBJULAW6TP7YGJNTPEZTHVQQGREQNVNWYKVAPBRNMDPUARLD)
 
-- Contract ID: `…`
-- Example transactions: send (waits) · guardian cancel · release
+Real transactions from `scripts/deploy.sh`:
+
+| Step | Transaction |
+|---|---|
+| Owner sends 5 XLM to a new address; it waits 2 minutes | [`c07c017b…`](https://stellar.expert/explorer/testnet/tx/c07c017b225eda163ac4fcb4c51a2c0a7f96c9a40976105cb2b6855e359035ce) |
+| Guardian cancels a 50 XLM payment; the money returns to the **owner** | [`5996d499…`](https://stellar.expert/explorer/testnet/tx/5996d4991178c932ec028695c9f30cdaa45f620acbf8a118d45e68cd5f5a1df2) |
+| After the wait, the 5 XLM is released to the receiver | [`600ab498…`](https://stellar.expert/explorer/testnet/tx/600ab4982215ada011af03f66954f87ee0831c039559b31d9f1159dc988c64a4) |
 
 ## How to run
 
@@ -57,8 +62,9 @@ _To be filled after the first deploy:_
 # Rust
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add wasm32v1-none
-# Stellar CLI
-cargo install --locked stellar-cli
+# Stellar CLI: download the ready-made binary for your system from
+# https://github.com/stellar/stellar-cli/releases
+# (cargo install --locked stellar-cli also works, but needs a lot of memory)
 ```
 
 ### 2. Run the tests

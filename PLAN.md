@@ -7,7 +7,7 @@ Deadline: **29 Dec 2026, 20:00 UTC**. Judging: working product 30, innovation 25
 | Day | Date | Work | Done when |
 |---|---|---|---|
 | 1 | 20 Dec | Soroban contract + 15 tests | `cargo test` passes ✅ |
-| 1 | 20 Dec | Install tools, run `scripts/deploy.sh` on testnet | Contract ID and tx hashes in README |
+| 1 | 20 Dec | Install tools, run `scripts/deploy.sh` on testnet | Contract ID and tx hashes in README ✅ |
 | 2 | 21 Dec | Web app: connect wallet, turn on Airlock, send screen | A payment sent from the browser waits |
 | 3 | 22 Dec | Web app: waiting list with big Cancel, panic button, guardian page (Approve / Cancel) | Friend cancels from their own browser |
 | 4 | 23 Dec | Risk check: brand-new account, look-alike address, amount far above usual, many small payments in a row; plain-language verdict | Look-alike address is blocked in the demo |

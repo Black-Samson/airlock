@@ -7,7 +7,10 @@ type Ending = 'cancel' | 'confirm' | 'timeout'
 type Step = 'outside' | 'entering' | 'waiting' | Ending
 
 const TICK = 100
-const RING_MS = 6000
+/** One round takes about 7 seconds: in, wait, and out. */
+const STEP_MS = { outside: 1000, entering: 1000, waiting: 2600, ending: 2400 }
+/** After the visitor picks an ending, it stays on screen this long before the loop goes on. */
+const CHOICE_MS = 4500
 
 interface Story {
   amount: number
@@ -20,48 +23,62 @@ interface Story {
   ending: Ending
   at: number
 }
+/** One story per ending, played in a loop. */
 const STORIES: Story[] = [
+  { amount: 900, reason: 'Much more than you usually send', seconds: 86_400, canConfirm: false, ending: 'cancel', at: 0.45 },
   { amount: 25, reason: 'You’ve never paid this address', seconds: 600, canConfirm: true, ending: 'confirm', at: 0.4 },
-  { amount: 900, reason: 'Much more than you usually send', seconds: 86_400, canConfirm: false, ending: 'cancel', at: 0.6 },
   { amount: 40, reason: 'You’ve never paid this address', seconds: 600, canConfirm: true, ending: 'timeout', at: 1 },
 ]
 const CAPTION: Record<Ending, string> = {
   cancel: 'You cancelled. The money is back with you.',
   confirm: 'The receiver confirmed, so it left at once.',
-  timeout: 'The wait is over, so the payment goes through.',
+  timeout: 'The wait ran out, so the payment left by itself.',
+}
+/** What the ring says once the payment has gone one way or the other. */
+const RING: Record<Ending, [string, string]> = {
+  cancel: ['Cancelled', 'Back with you'],
+  confirm: ['Confirmed', 'Paid at once'],
+  timeout: ['Wait over', 'Paid by itself'],
 }
 
 const isEnding = (s: Step): s is Ending => s in CAPTION
 
 /**
- * Plays three short stories once, then stops. Visitors can pause, pick the
- * ending themselves, or run it again.
+ * Loops through the three endings, about 7 seconds each. Visitors can pause it, or pick an ending
+ * themselves: their choice stays on screen for a moment, then the loop goes on. With reduced motion
+ * it shows a still picture until the visitor presses Play.
  */
 export function ChamberDemo() {
-  const [playing, setPlaying] = useState(() => !prefersReducedMotion())
-  const [step, setStep] = useState<Step>(playing ? 'outside' : 'waiting')
-  const [used, setUsed] = useState(playing ? 0 : 0.35)
-  const [round, setRound] = useState(0)
+  const [paused, setPaused] = useState(prefersReducedMotion)
+  const [round, setRound] = useState(paused ? 1 : 0)
+  const [step, setStep] = useState<Step>(paused ? 'waiting' : 'outside')
+  const [used, setUsed] = useState(paused ? 0.35 : 0)
+  /** True while the visitor's own choice is on screen. */
+  const [chosen, setChosen] = useState(false)
   const story = STORIES[round % STORIES.length]
   const ended = isEnding(step)
-  const last = round % STORIES.length === STORIES.length - 1
 
   const next = () => {
-    setRound(round + 1)
+    setRound((r) => r + 1)
     setUsed(0)
     setStep('outside')
-    setPlaying(true)
+    setChosen(false)
   }
   const choose = (ending: Ending) => {
     setStep(ending)
-    setPlaying(false) // the visitor has taken over, so leave the result on screen
+    setChosen(true)
+  }
+  const toggle = () => {
+    if (paused && ended) next() // start the next story at once instead of waiting on an old result
+    setPaused(!paused)
   }
 
   useEffect(() => {
-    if (!playing) return
+    if (paused) return
     if (step === 'waiting') {
-      const timer = setInterval(() => setUsed((u) => Math.min(story.at, u + TICK / RING_MS)), TICK)
-      const end = setTimeout(() => setStep(story.ending), Math.max(0, story.at - used) * RING_MS)
+      const perTick = (story.at * TICK) / STEP_MS.waiting
+      const timer = setInterval(() => setUsed((u) => Math.min(story.at, u + perTick)), TICK)
+      const end = setTimeout(() => setStep(story.ending), ((story.at - used) / story.at) * STEP_MS.waiting)
       return () => {
         clearInterval(timer)
         clearTimeout(end)
@@ -71,14 +88,13 @@ export function ChamberDemo() {
       () => {
         if (step === 'outside') setStep('entering')
         else if (step === 'entering') setStep('waiting')
-        else if (last) setPlaying(false)
         else next()
       },
-      ended ? 3200 : 1300,
+      chosen ? CHOICE_MS : ended ? STEP_MS.ending : STEP_MS[step as 'outside' | 'entering'],
     )
     return () => clearTimeout(timer)
     // `used` is only read when a wait starts or resumes.
-  }, [playing, step, round])
+  }, [paused, step, round, chosen])
 
   const open =
     step === 'outside' || step === 'entering' || step === 'cancel' ? 'inner' : ended ? 'outer' : undefined
@@ -100,11 +116,18 @@ export function ChamberDemo() {
       <div className="stage">
         <Chamber open={open}>
           <Ring left={left}>
-            <div className={waiting ? 'inside' : 'inside faded'}>
-              <strong>{story.amount} XLM</strong>
-              <span className="demo-time">{formatClock(left * story.seconds)}</span>
-              <span className="reason">{story.reason}</span>
-            </div>
+            {ended ? (
+              <div className="inside" key={step}>
+                <strong className="demo-result">{RING[step][0]}</strong>
+                <span className="reason">{RING[step][1]}</span>
+              </div>
+            ) : (
+              <div className={waiting ? 'inside' : 'inside faded'}>
+                <strong>{story.amount} XLM</strong>
+                <span className="demo-time">{formatClock(left * story.seconds)}</span>
+                <span className="reason">{story.reason}</span>
+              </div>
+            )}
           </Ring>
         </Chamber>
         {/* A new key per round, so the next coin appears instead of flying back. */}
@@ -121,15 +144,16 @@ export function ChamberDemo() {
         <button className="second" aria-disabled={!mayConfirm} onClick={() => mayConfirm && choose('confirm')}>
           Confirm as receiver
         </button>
-        {ended && !playing ? (
-          <button className="quiet" onClick={next}>
-            Run it again
-          </button>
-        ) : (
-          <button className="quiet" onClick={() => setPlaying(!playing)}>
-            {playing ? 'Pause' : 'Play'}
-          </button>
-        )}
+        <button
+          className="quiet demo-play"
+          onClick={toggle}
+          aria-label={paused ? 'Play the example' : 'Pause the example'}
+          title={paused ? 'Play' : 'Pause'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {paused ? <path d="M8 5v14l11-7z" /> : <path d="M7 5h4v14H7zM13 5h4v14h-4z" />}
+          </svg>
+        </button>
       </div>
       <p className="hint">An example. No payment is made.</p>
     </figure>

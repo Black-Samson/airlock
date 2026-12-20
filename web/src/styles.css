@@ -306,3 +306,6 @@ select { width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; border: 2px sol
 .room li.target { outline: 3px solid var(--mint); outline-offset: 0.75rem; border-radius: 0.25rem; }
 .address-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 button.copy { min-height: 2.75rem; padding: 0.35rem 0.9rem; font-size: 0.9rem; }
+.demo-buttons .demo-play { flex: 0 0 auto; width: 3rem; padding: 0; margin-left: auto; }
+.demo-play svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
+.demo-result { font-size: var(--text-xl); }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { findProtection, type AirlockApi, type Protection } from '../airlock'
 import { TELEGRAM_BOT, WATCHER_URL } from '../config'
-import { explainError } from '../errors'
+import { explainError, failures } from '../errors'
 import { formatAmount, formatWait } from '../format'
 import { useNow } from '../hooks'
 import { guardianPath, parseGuardianLink, type GuardianTarget } from '../path'
@@ -47,7 +47,11 @@ export function GuardianPage({ owner, target, me, api, busy, run, onExtension, o
   useEffect(() => {
     load()
     const timer = setInterval(load, 10_000)
-    return () => clearInterval(timer)
+    failures.addEventListener('failed', load)
+    return () => {
+      clearInterval(timer)
+      failures.removeEventListener('failed', load)
+    }
   }, [load])
 
   const isGuardian = Boolean(me && data?.account?.guardian === me)

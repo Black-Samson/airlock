@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { findPayment, PENDING, RELEASED, type Waiting } from '../airlock'
-import { explainError } from '../errors'
+import { explainError, failures } from '../errors'
 import { formatAmount, formatClock, formatWait } from '../format'
 import { prefersReducedMotion, useNow } from '../hooks'
 import { parsePaymentLink } from '../path'
@@ -43,9 +43,11 @@ export function ReceivePage({ linkId, address, busy, onExtension, onPractice, on
     setFound('loading')
     update()
     const timer = setInterval(update, 10_000)
+    failures.addEventListener('failed', update)
     return () => {
       stale = true
       clearInterval(timer)
+      failures.removeEventListener('failed', update)
     }
   }, [linkId])
 

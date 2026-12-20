@@ -3,7 +3,8 @@ import { CONTRACT_ID, NETWORK, RPC_URL, TOKEN_ID } from './config'
 import { firstUsed, loadPayments } from './history'
 import { canConfirm, type Quote } from './path'
 import { assessRisk, CHECK_FAILED, findLookAlike, type Sign } from './risk'
-import type { Wallet } from './wallet'
+import { contractFailure } from './errors'
+import { WalletError, type Wallet } from './wallet'
 
 export interface Rules {
   contact_limit: bigint
@@ -152,9 +153,9 @@ export async function connectAirlock(wallet: Wallet) {
   }
   return {
     protection: () => readProtection(client, me),
-    addContact: (contact: string) => write(client.add_contact({ owner: me, contact })),
+    addContact: (contact: string) => write(() => client.add_contact({ owner: me, contact })),
     /** The owner can remove a contact, and so can their guardian. */
-    removeContact: (contact: string, owner = me) => write(client.remove_contact({ caller: me, owner, contact })),
+    removeContact: (contact: string, owner = me) => write(() => client.remove_contact({ caller: me, owner, contact })),
     /** The address this one imitates, if any. Throws when the history cannot be read. */
     lookAlike: async (address: string) => {
       const [list, payments] = await Promise.all([readContacts(client, me), loadPayments(me)])
@@ -173,28 +174,30 @@ export async function connectAirlock(wallet: Wallet) {
         return { quote: quoted, signs: [CHECK_FAILED] }
       }
     },
-    setup: (rules: Rules, guardian?: string) => write(client.setup({ owner: me, rules, guardian })),
+    setup: (rules: Rules, guardian?: string) => write(() => client.setup({ owner: me, rules, guardian })),
     /** `hold` is the shortest wait in seconds that the risk check asks for, or 0. */
     send: (to: string, amount: bigint, hold: number) =>
-      write(client.send({ owner: me, token: TOKEN_ID, to, amount, min_delay: BigInt(hold) })),
-    release: (id: bigint) => write(client.release({ id })),
-    confirm: (id: bigint) => write(client.confirm({ id })),
-    cancel: (id: bigint) => write(client.cancel({ caller: me, id })),
+      write(() => client.send({ owner: me, token: TOKEN_ID, to, amount, min_delay: BigInt(hold) })),
+    release: (id: bigint) => write(() => client.release({ id })),
+    confirm: (id: bigint) => write(() => client.confirm({ id })),
+    cancel: (id: bigint) => write(() => client.cancel({ caller: me, id })),
     /** Panic button: every waiting payment goes back to the owner. */
-    cancelAll: (owner = me) => write(client.cancel_all({ caller: me, owner })),
+    cancelAll: (owner = me) => write(() => client.cancel_all({ caller: me, owner })),
     /** Only works for accounts without a guardian: changing one takes 24 hours. */
-    addGuardian: (rules: Rules, guardian: string) => write(client.propose_change({ owner: me, rules, guardian })),
-    approve: (id: bigint) => write(client.approve({ id })),
+    addGuardian: (rules: Rules, guardian: string) => write(() => client.propose_change({ owner: me, rules, guardian })),
+    approve: (id: bigint) => write(() => client.approve({ id })),
     /** Makes the owner's own waiting change take effect, once its 24 hours are over. */
-    applyChange: () => write(client.apply_change({ owner: me })),
+    applyChange: () => write(() => client.apply_change({ owner: me })),
     /** The owner or their guardian drops a waiting change. */
-    vetoChange: (owner: string) => write(client.cancel_change({ caller: me, owner })),
+    vetoChange: (owner: string) => write(() => client.cancel_change({ caller: me, owner })),
   }
 }
 export type AirlockApi = Awaited<ReturnType<typeof connectAirlock>>
 
 function check<T>(tx: contract.AssembledTransaction<T>) {
-  if (tx.simulation && rpc.Api.isSimulationError(tx.simulation)) throw new Error(tx.simulation.error)
+  if (tx.simulation && rpc.Api.isSimulationError(tx.simulation)) {
+    throw contractFailure(tx.simulation.error, tx.simulation.events ?? [], CONTRACT_ID)
+  }
   return tx
 }
 
@@ -203,12 +206,21 @@ async function read<T>(call: Promise<contract.AssembledTransaction<T>>): Promise
 }
 
 /** Signs, sends and waits for the network. Returns the transaction hash. */
-async function write<T>(call: Promise<contract.AssembledTransaction<T>>): Promise<string> {
-  const sent = await check(await call).signAndSend()
-  if (sent.getTransactionResponse?.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
-    throw new Error('The network did not confirm the transaction')
+async function write<T>(make: () => Promise<contract.AssembledTransaction<T>>): Promise<string> {
+  const tx = check(await make())
+  try {
+    const sent = await tx.signAndSend()
+    if (sent.getTransactionResponse?.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+      throw new Error('The network did not confirm the transaction')
+    }
+    return sent.sendTransactionResponse!.hash
+  } catch (e) {
+    if (e instanceof WalletError) throw e
+    // Things can change between the check and the network, e.g. the watcher releases the payment first.
+    // Checking again now gives the contract's own reason.
+    check(await make().catch(() => tx))
+    throw e
   }
-  return sent.sendTransactionResponse!.hash
 }
 
 /** XLM balance in units, or null when the account does not exist yet. */

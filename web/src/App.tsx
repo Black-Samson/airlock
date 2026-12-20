@@ -12,7 +12,7 @@ import { ReceivePage } from './components/ReceivePage'
 import { ThemeButton } from './components/ThemeButton'
 import { WalletButton } from './components/WalletButton'
 import { CONTRACT_ID, EXPLORER_TX } from './config'
-import { explainError } from './errors'
+import { explainError, failures } from './errors'
 import { formatAmount, formatBalance } from './format'
 import { useHash } from './hooks'
 import { readNames, saveName } from './names'
@@ -69,6 +69,8 @@ export function App() {
       return true
     } catch (e) {
       setNotice({ kind: 'bad', text: e instanceof WalletError ? e.message : explainError(e) })
+      // What failed may have changed on the network, so show its state now.
+      failures.dispatchEvent(new Event('failed'))
       return false
     } finally {
       setBusy(null)
@@ -79,7 +81,11 @@ export function App() {
     if (!session) return
     load().catch((e) => setNotice({ kind: 'bad', text: explainError(e) }))
     const timer = setInterval(refresh, REFRESH_MS)
-    return () => clearInterval(timer)
+    failures.addEventListener('failed', refresh)
+    return () => {
+      clearInterval(timer)
+      failures.removeEventListener('failed', refresh)
+    }
   }, [session, load, refresh])
 
   // The button pressed can be far below the message, so bring the message into view.

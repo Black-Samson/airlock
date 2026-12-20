@@ -2,3 +2,4 @@ target/
 .env
 *.log
 node_modules/
+test_snapshots/

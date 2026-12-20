@@ -22,14 +22,16 @@ A practice account in a browser is a different owner. To film with one, add the 
 - **Panic button with a full list:** 50 waiting payments cancelled in one testnet transaction.
 - **Web app:** home page with the live chamber, send, waiting payments, receiver page, contacts, guardian page, panic button, adding a first guardian. 27 unit tests for amounts, links, payment paths, risk check and history.
 - **Risk check:** look-alike address (blocked); never-used address and unusual amount (held 24 hours); new account (warning).
-- **Watcher** (`watcher/`): releases payments when their wait is over (tried on testnet with payment 76), and sends Telegram alerts for waiting payments, new contacts and weaker settings. 14 unit tests.
+- **Watcher** (`watcher/`): releases payments when their wait is over (tried on testnet with payment 76), and sends the same alerts to Telegram and browsers: waiting payments, new contacts, weaker settings, and again 1 hour before one can be applied. 22 unit tests.
+- **Weaker settings** are never applied automatically. After 24 hours the owner gets an "Apply this change" button with a warning.
+- **Home page:** how it works, questions, footer.
 - **Brand:** logo, app icons, colours, font.
 
 The main flows were also run end to end in separate automated browsers against testnet, with practice accounts. Those scripts are not in this repo.
 
 ## Left to do
 
-1. **Finish the watcher:** make the Telegram bot with @BotFather, put the token in `watcher/.env` and the name in `web/.env`, try it with a real phone, and choose where it runs all day. Web push alerts are not started.
+1. **Finish the watcher:** make the Telegram bot with @BotFather, put the token in `watcher/.env` and the name in `web/.env`, try Telegram and browser alerts on a real phone, and choose where it runs all day.
 2. **Modes:** Parent, Business, Trader.
 3. **Deploy the web app** to Vercel and put the link in the README.
 4. **Demo video.**
@@ -41,8 +43,9 @@ If there is time: a screen for changing rules and for changing or removing the g
 
 - **Payments release by themselves only while the watcher runs,** and it is not hosted yet. Without it, someone has to press "Release it now" or "Collect it now".
 - **The watcher releases every overdue payment on the contract,** including old practice ones. While filming, set `ONLY_OWNERS` in `watcher/.env` to limit it.
-- **Telegram alerts are untested with a real bot.**
-- **Nothing applies a weaker setting after its 24 hours.** Anyone can call `apply_change`, but neither the web app nor the watcher does.
+- **Alerts are untested on real devices:** no real Telegram bot and no real phone or browser notification yet. Google's push server did answer the watcher.
+- **`apply_change` in the contract accepts anyone's call after the 24 hours.** The app offers it only to the owner. To enforce that, add `owner.require_auth()` to `apply_change` at the first redeploy after the video.
+- **No screen makes a weaker change yet,** so the "Apply this change" button only shows for changes made with the Stellar CLI.
 - **The Varial (formerly Freighter) wallet connection is untested.** Only practice accounts have been tried.
 - **An instant payment to a trusted contact has not been tried in the app,** only in unit tests. Check it once the demo contact is trusted.
 - **The risk check runs only in the web app.** Calling the contract directly skips it, but not the waits and limits.

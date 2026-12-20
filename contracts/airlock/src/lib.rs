@@ -4,8 +4,12 @@
 //! (below a limit) go straight through. Everything else waits in the contract
 //! for a delay. During the delay the owner, or their guardian, can cancel and
 //! the money returns to the owner. When the delay ends, anyone can release the
-//! payment to the recipient. A guardian can also co-approve a waiting payment
-//! so it is released at once ("two keys = instant").
+//! payment to the recipient.
+//!
+//! Two things end the wait early. The receiver can confirm a payment up to
+//! `confirm_limit`, which shows the address is in use and not a typo. (It does
+//! not show the receiver is honest; the limit is there for that.) A guardian can co-approve a payment of any size ("two
+//! keys = instant").
 //!
 //! Protection can be turned up instantly, but turning it down (raising limits,
 //! shortening delays, changing or removing the guardian, adding a contact)
@@ -46,6 +50,7 @@ pub enum Error {
     InvalidAmount = 11,
     SelfSend = 12,
     InvalidDelay = 13,
+    CannotConfirm = 14,
 }
 
 /// The owner's protection rules. Amounts are in the token's smallest unit
@@ -61,6 +66,9 @@ pub struct Rules {
     pub small_delay: u64,
     /// Seconds a large payment waits.
     pub large_delay: u64,
+    /// The receiver can confirm a waiting payment up to this amount to get it
+    /// at once. 0 turns confirming off.
+    pub confirm_limit: i128,
 }
 
 #[contracttype]
@@ -97,6 +105,9 @@ pub struct Transfer {
     pub created_at: u64,
     pub release_at: u64,
     pub status: Status,
+    /// The app asked for a longer wait than the rules do (its risk check was
+    /// worried), so the receiver cannot skip it.
+    pub held: bool,
 }
 
 #[contracttype]
@@ -220,6 +231,7 @@ fn remove_pending(env: &Env, owner: &Address, id: u64) {
 fn validate(rules: &Rules) -> Result<(), Error> {
     let ok = rules.contact_limit >= 0
         && rules.small_limit >= 0
+        && rules.confirm_limit >= 0
         && rules.small_delay > 0 // new addresses must always wait
         && rules.large_delay >= rules.small_delay
         && rules.large_delay <= MAX_DELAY;
@@ -236,6 +248,7 @@ fn is_stricter(new: &Rules, old: &Rules) -> bool {
         && new.small_limit <= old.small_limit
         && new.small_delay >= old.small_delay
         && new.large_delay >= old.large_delay
+        && new.confirm_limit <= old.confirm_limit
 }
 
 fn is_active_contact(env: &Env, owner: &Address, who: &Address) -> bool {
@@ -322,7 +335,8 @@ impl Airlock {
         }
         let acc = load_account(&env, &owner)?;
         let contact = is_active_contact(&env, &owner, &to);
-        let delay = delay_for(&acc.rules, amount, contact).max(min_delay);
+        let rule_delay = delay_for(&acc.rules, amount, contact);
+        let delay = rule_delay.max(min_delay);
 
         let now = env.ledger().timestamp();
         let id: u64 = env
@@ -359,6 +373,7 @@ impl Airlock {
             created_at: now,
             release_at,
             status,
+            held: min_delay > rule_delay,
         };
         put(&env, &DataKey::Transfer(id), &t);
         Sent {
@@ -388,6 +403,30 @@ impl Airlock {
             owner,
             id,
             early: false,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// The receiver confirms a waiting payment: if it is small enough, it is
+    /// released at once. Uses the owner's current rules, so lowering
+    /// `confirm_limit` also protects payments that are already waiting.
+    pub fn confirm(env: Env, id: u64) -> Result<(), Error> {
+        let t = load_transfer(&env, id)?;
+        t.to.require_auth();
+        if t.status != Status::Pending {
+            return Err(Error::NotPending);
+        }
+        let acc = load_account(&env, &t.owner)?;
+        if t.held || t.amount > acc.rules.confirm_limit {
+            return Err(Error::CannotConfirm);
+        }
+        let owner = t.owner.clone();
+        finish(&env, id, t, Status::Released);
+        Released {
+            owner,
+            id,
+            early: true,
         }
         .publish(&env);
         Ok(())

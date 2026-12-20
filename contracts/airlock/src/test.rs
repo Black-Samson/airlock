@@ -24,6 +24,7 @@ fn rules() -> Rules {
         small_limit: 1_000 * USDC,
         small_delay: 10 * MIN,
         large_delay: 24 * HOUR,
+        confirm_limit: 200 * USDC,
     }
 }
 
@@ -256,4 +257,86 @@ fn the_right_person_must_sign() {
     wait(&t, 10 * MIN);
     t.air.release(&id3);
     assert_eq!(t.env.auths().len(), 0);
+}
+
+#[test]
+fn receiver_confirms_and_is_paid_at_once() {
+    let t = setup(false);
+    // exactly at the limit still counts
+    let id = t.air.send(&t.owner, &t.usdc.address, &t.shop, &(200 * USDC), &0);
+    t.air.confirm(&id);
+    let auths = t.env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, t.shop, "confirm needs the receiver");
+    assert_eq!(t.usdc.balance(&t.shop), 200 * USDC);
+    assert_eq!(t.air.get_transfer(&id).unwrap().status, Status::Released);
+    assert_eq!(t.air.get_pending(&t.owner).len(), 0);
+    assert_eq!(t.air.try_confirm(&id), Err(Ok(Error::NotPending)));
+}
+
+#[test]
+fn nobody_else_can_confirm() {
+    let t = setup(true);
+    let id = t.air.send(&t.owner, &t.usdc.address, &t.shop, &(50 * USDC), &0);
+    t.env.set_auths(&[]); // the receiver has not signed
+    assert!(t.air.try_confirm(&id).is_err());
+    assert_eq!(t.usdc.balance(&t.shop), 0);
+    assert_eq!(t.air.get_transfer(&id).unwrap().status, Status::Pending);
+}
+
+#[test]
+fn confirm_is_refused_above_the_limit() {
+    let t = setup(false);
+    let id = t.air.send(&t.owner, &t.usdc.address, &t.shop, &(200 * USDC + 1), &0);
+    assert_eq!(t.air.try_confirm(&id), Err(Ok(Error::CannotConfirm)));
+    assert_eq!(t.usdc.balance(&t.shop), 0);
+}
+
+#[test]
+fn confirm_cannot_skip_a_wait_the_risk_check_asked_for() {
+    let t = setup(false);
+    let id = t.air.send(&t.owner, &t.usdc.address, &t.shop, &(5 * USDC), &(6 * HOUR));
+    assert!(t.air.get_transfer(&id).unwrap().held);
+    assert_eq!(t.air.try_confirm(&id), Err(Ok(Error::CannotConfirm)));
+    // it can still be released after the full wait
+    wait(&t, 6 * HOUR);
+    t.air.release(&id);
+    assert_eq!(t.usdc.balance(&t.shop), 5 * USDC);
+}
+
+#[test]
+fn cancelled_payment_cannot_be_confirmed() {
+    let t = setup(false);
+    let id = t.air.send(&t.owner, &t.usdc.address, &t.shop, &(50 * USDC), &0);
+    t.air.cancel(&t.owner, &id);
+    assert_eq!(t.air.try_confirm(&id), Err(Ok(Error::NotPending)));
+    assert_eq!(t.usdc.balance(&t.owner), 10_000 * USDC);
+}
+
+#[test]
+fn raising_confirm_limit_waits_24h_but_lowering_is_instant() {
+    let t = setup(false);
+    let mut weaker = rules();
+    weaker.confirm_limit = 500 * USDC;
+    assert_eq!(
+        t.air.propose_change(&t.owner, &weaker, &None),
+        1_000_000 + CHANGE_DELAY
+    );
+    assert_eq!(t.air.get_account(&t.owner).unwrap().rules, rules());
+
+    // turning confirming off also protects a payment that is already waiting
+    let id = t.air.send(&t.owner, &t.usdc.address, &t.shop, &(50 * USDC), &0);
+    let mut off = rules();
+    off.confirm_limit = 0;
+    t.air.propose_change(&t.owner, &off, &None);
+    assert_eq!(t.air.get_account(&t.owner).unwrap().rules, off);
+    assert_eq!(t.air.get_change(&t.owner), None);
+    assert_eq!(t.air.try_confirm(&id), Err(Ok(Error::CannotConfirm)));
+
+    let mut negative = rules();
+    negative.confirm_limit = -1;
+    assert_eq!(
+        t.air.try_propose_change(&t.owner, &negative, &None),
+        Err(Ok(Error::InvalidRules))
+    );
 }

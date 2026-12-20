@@ -171,7 +171,7 @@ figcaption { min-height: 2rem; margin: 1rem 0 0.75rem; font-size: var(--text-lg)
   figcaption { min-height: 3.75rem; }
   .top .logo { height: 1.9rem; }
   .top-row { column-gap: 0.75rem; }
-  nav { gap: 0; }
+  nav { gap: 0; flex-wrap: wrap; }
   nav a { padding: 0 0.55rem; }
   .stage .room .ring { width: 47cqw; }
   .inside { font-size: 1rem; }
@@ -207,3 +207,19 @@ select { width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; border: 2px sol
 .state.pending { color: var(--wait); }
 .confirm-remove { margin-top: 1rem; }
 .contacts button.stop { font-size: var(--text); }
+
+/* ---------- panic button and guardian ---------- */
+.panic { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-bottom: 1.5rem; padding: 1rem 1.25rem; background: var(--stop-bg); border: 2px solid var(--stop); border-radius: 0.5rem; }
+.panic p { flex: 1 1 14rem; margin: 0; }
+.panic button { flex: 0 1 auto; }
+.guardian-note { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line-soft); }
+.split .guardian-note h2 { margin-top: 0; font-size: var(--text-lg); }
+.guardian-note .address { margin-bottom: 0.75rem; }
+.guardian-note form { margin-top: 1rem; }
+.change { margin-top: 2rem; }
+.split .send-side section + section h2 { margin-top: 2.5rem; }
+.differences { margin: 1rem 0 1.25rem; }
+.differences div { padding-block: 0.6rem; border-top: 1px solid #d9b777; }
+.differences dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.buttons > p { flex: 1 1 100%; }
+@media (max-width: 34rem) { .panic button { width: 100%; } }

@@ -1,10 +1,10 @@
 import { StrKey } from '@stellar/stellar-sdk'
 import { useState, type FormEvent } from 'react'
 import type { Contact, Rules } from '../airlock'
-import { formatAmount, formatWait } from '../format'
-import { useNow } from '../hooks'
+import { formatAmount } from '../format'
 import { lookAlikeSign } from '../risk'
 import { AddressText } from './AddressText'
+import { ContactList } from './ContactList'
 import { Signs } from './Signs'
 
 interface Props {
@@ -20,13 +20,11 @@ interface Props {
 }
 
 export function ContactsPage({ me, rules, contacts, names, busy, lookAlike, onAdd, onRemove }: Props) {
-  const now = useNow()
   const [name, setName] = useState('')
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [imitates, setImitates] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
-  const [removing, setRemoving] = useState<string | null>(null)
 
   if (!rules) {
     return (
@@ -123,47 +121,7 @@ export function ContactsPage({ me, rules, contacts, names, busy, lookAlike, onAd
       <section>
         <h2 className="list-title">Your contacts</h2>
         {contacts.length === 0 && <p>You have not added anyone yet.</p>}
-        <ul className="contacts">
-          {contacts.map((c) => {
-            const left = c.since - now
-            const label = names[c.address] ?? 'No name in this browser'
-            return (
-              <li key={c.address}>
-                <div className="contact-head">
-                  <h3>{label}</h3>
-                  <p className={left > 0 ? 'state pending' : 'state'}>
-                    {left > 0 ? `Trusted in ${formatWait(left)}` : 'Trusted'}
-                  </p>
-                </div>
-                <AddressText address={c.address} />
-                {removing === c.address ? (
-                  <div className="confirm-remove">
-                    <p>Remove this contact? Adding them back takes 24 hours.</p>
-                    <div className="buttons">
-                      <button
-                        className="stop"
-                        disabled={busy}
-                        onClick={async () => {
-                          await onRemove(c.address)
-                          setRemoving(null)
-                        }}
-                      >
-                        Remove contact
-                      </button>
-                      <button className="quiet" autoFocus onClick={() => setRemoving(null)}>
-                        Keep contact
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button className="quiet" disabled={busy} onClick={() => setRemoving(c.address)} aria-label={`Remove ${names[c.address] ?? 'contact'}`}>
-                    Remove
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <ContactList contacts={contacts} names={names} busy={busy} onRemove={onRemove} />
       </section>
     </div>
   )

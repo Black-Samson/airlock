@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logo from '../brand/logo-dark.svg'
-import { connectAirlock, getBalance, type Account, type AirlockApi, type Contact, type Waiting } from './airlock'
+import { connectAirlock, getBalance, type AirlockApi, type Protection } from './airlock'
 import { AddressText } from './components/AddressText'
 import { ContactsPage } from './components/ContactsPage'
+import { GuardianPage } from './components/GuardianPage'
 import { Home } from './components/Home'
 import { OwnerPage } from './components/OwnerPage'
 import { ReceivePage } from './components/ReceivePage'
@@ -11,17 +12,22 @@ import { explainError } from './errors'
 import { formatAmount, formatBalance } from './format'
 import { useHash } from './hooks'
 import { readNames, saveName } from './names'
-import { parsePaymentLink } from './path'
+import { parseGuardianLink, parsePaymentLink } from './path'
 import { connectExtension, getTestXlm, openPracticeAccount, WalletError, type Wallet } from './wallet'
 
 const REFRESH_MS = 10_000
 
-interface Snapshot {
-  account: Account | null
+interface Snapshot extends Protection {
   balance: bigint | null
-  waiting: Waiting[]
-  contacts: Contact[]
 }
+type Page = 'send' | 'receive' | 'contacts' | 'guardian'
+const PAGES: [Page, string, string][] = [
+  ['send', '#/', 'Send'],
+  ['receive', '#/receive', 'Receive'],
+  ['contacts', '#/contacts', 'Contacts'],
+  ['guardian', '#/guardian', 'Guardian'],
+]
+const pageOf = (hash: string): Page => PAGES.find(([page, link]) => page !== 'send' && hash.startsWith(link))?.[0] ?? 'send'
 interface Notice {
   kind: 'good' | 'bad'
   text: string
@@ -30,7 +36,7 @@ interface Notice {
 
 export function App() {
   const hash = useHash()
-  const page = hash.startsWith('#/receive') ? 'receive' : hash === '#/contacts' ? 'contacts' : 'send'
+  const page = pageOf(hash)
   const [names, setNames] = useState(readNames)
   const [session, setSession] = useState<{ wallet: Wallet; api: AirlockApi } | null>(null)
   const [data, setData] = useState<Snapshot | null>(null)
@@ -42,14 +48,9 @@ export function App() {
   const load = useCallback(async () => {
     if (!session) return
     const turn = ++latest.current
-    const [account, balance, waiting, contacts] = await Promise.all([
-      session.api.account(),
-      getBalance(session.wallet.address),
-      session.api.waiting(),
-      session.api.contacts(),
-    ])
+    const [protection, balance] = await Promise.all([session.api.protection(), getBalance(session.wallet.address)])
     // A slower, older answer must not overwrite a newer one.
-    if (turn === latest.current) setData({ account, balance, waiting, contacts })
+    if (turn === latest.current) setData({ ...protection, balance })
   }, [session])
   // After an action, a failed refresh is not worth an error: the timer tries again.
   const refresh = useCallback(() => load().catch(() => {}), [load])
@@ -113,15 +114,11 @@ export function App() {
             <img src={logo} alt="Airlock" className="logo" />
           </a>
           <nav aria-label="Main">
-            <a href="#/" aria-current={page === 'send' ? 'page' : undefined}>
-              Send
-            </a>
-            <a href="#/receive" aria-current={page === 'receive' ? 'page' : undefined}>
-              Receive
-            </a>
-            <a href="#/contacts" aria-current={page === 'contacts' ? 'page' : undefined}>
-              Contacts
-            </a>
+            {PAGES.map(([name, link, label]) => (
+              <a key={name} href={link} aria-current={page === name ? 'page' : undefined}>
+                {label}
+              </a>
+            ))}
           </nav>
           <p>Test network. No real money.</p>
         </div>
@@ -194,6 +191,15 @@ export function App() {
               await refresh()
               return ok
             }}
+          />
+        ) : page === 'guardian' ? (
+          <GuardianPage
+            key={hash}
+            owner={parseGuardianLink(hash)}
+            me={session?.wallet.address ?? null}
+            api={session?.api ?? null}
+            run={run}
+            {...connectProps}
           />
         ) : !session ? (
           <Home {...connectProps} />

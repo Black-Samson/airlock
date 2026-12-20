@@ -44,7 +44,7 @@ Anyone sending money on Stellar, from a browser, in any country:
 | Web app: guardian page (cancel, approve, stop a weaker setting, remove contacts) and panic button | ✅ Works on testnet |
 | Web app: changing rules, changing or removing the guardian | ⏳ Planned (the contract already supports them; adding a first guardian works) |
 | Web app: apply a weaker setting after its 24 hours, only when the owner presses the button | 🟡 The button, the warning and "keep my protection" work on testnet. Applying after a real 24 hours is not tried yet |
-| Watcher: releases payments when their wait is over | 🟡 Works on testnet, 22 unit tests with the alerts. Only while someone runs it; not hosted yet (below) |
+| Watcher: releases payments when their wait is over | ✅ Hosted on Railway: it released payment 81 by itself 15 seconds after its wait ([record](https://stellar.expert/explorer/testnet/tx/575e25ca89a7a055d82e685c02914d7fccbb92c3a85a4f1b01649efa3d8e6f80)). 22 unit tests with the alerts. For now it only releases the demo owner's payments (`ONLY_OWNERS`) |
 | Watcher: alerts for guardians on Telegram and in the browser (payments, new contacts, weaker settings, and again 1 hour before a weaker setting can be applied) | 🟡 Written and unit tested. Not yet tried with a real Telegram bot or a real phone |
 | Modes: Parent / Business / Trader | ⏳ Planned |
 

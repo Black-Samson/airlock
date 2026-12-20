@@ -31,7 +31,7 @@ The main flows were also run end to end in separate automated browsers against t
 
 ## Left to do
 
-1. **Finish the watcher:** make the Telegram bot with @BotFather, put the token in `watcher/.env` and the name in `web/.env`, try Telegram and browser alerts on a real phone, and choose where it runs all day.
+1. **Finish the watcher:** it runs on Railway and releases the demo owner's payments (payment 81, 20 Dec). Still to do: put the Telegram token in Railway, and try Telegram and browser alerts on a real phone.
 2. **Modes:** Parent, Business, Trader.
 3. **Deploy the web app** to Vercel and put the link in the README.
 4. **Demo video.**
@@ -43,8 +43,7 @@ If there is time: a screen for changing rules and for changing or removing the g
 
 ## Known issues
 
-- **Payments release by themselves only while the watcher runs,** and it is not hosted yet. Without it, someone has to press "Release it now" or "Collect it now".
-- **The watcher releases every overdue payment on the contract,** including old practice ones. While filming, set `ONLY_OWNERS` in `watcher/.env` to limit it.
+- **The hosted watcher only releases the demo owner's payments** (`ONLY_OWNERS` on Railway). Add any practice account used for filming, or empty it after the video.
 - **Alerts are untested on real devices:** no real Telegram bot and no real phone or browser notification yet. Google's push server did answer the watcher.
 - **`apply_change` in the contract accepts anyone's call after the 24 hours.** The app offers it only to the owner. To enforce that, add `owner.require_auth()` to `apply_change` at the first redeploy after the video.
 - **No screen makes a weaker change yet,** so the "Apply this change" button only shows for changes made with the Stellar CLI.

@@ -142,68 +142,73 @@ dialog :focus-visible { outline-color: var(--wait); }
 .room button:not(.stop, .second) { border-color: var(--mint); }
 
 /* ---------- the example on the home page ---------- */
-.demo { margin: 0; }
-.stage { position: relative; container-type: inline-size; }
-.stage .room { display: grid; place-items: center; height: clamp(16rem, 60cqw, 22rem); min-height: 0; margin-inline: 23cqw; padding: 0; }
-/* The floor outside each door: where the money is before and after. */
-.stage::before, .stage::after { content: ''; position: absolute; bottom: 0; width: 23cqw; height: clamp(16rem, 60cqw, 22rem); background: var(--surface); border-block: 10px solid var(--line-soft); }
-.stage::before { left: 0; }
-.stage::after { right: 0; }
-.stage .ring { width: 46cqw; max-width: 16rem; }
-.inside { display: grid; line-height: 1.2; transition: opacity 0.3s; }
-.inside strong { font-size: var(--text-lg); }
-.reason { max-width: 9rem; margin: 0.2rem auto 0; text-wrap: balance; }
-.demo-time { font-size: var(--text-xl); font-weight: 700; }
-.faded { opacity: 0; }
-.stage .time-left { transition-duration: 0.1s; }
-.coin {
-  --far: 38.5cqw;
-  position: absolute; z-index: 3; left: 50%; bottom: calc(clamp(16rem, 60cqw, 22rem) / 2); width: 19cqw; max-width: 6.5rem; aspect-ratio: 1; display: grid; place-content: center;
-  border-radius: 50%; background: var(--wait-bg); color: var(--ink); border: 4px solid #e0a13a; text-align: center; line-height: 1.1;
-  transform: translate(-50%, 50%); transition: transform 1s ease-in-out, opacity 0.3s; animation: appear 0.4s;
+/* One card: You, the airlock and the receiver on a line, with the caption and controls centred below. */
+.demo {
+  --person: 3rem; --box: clamp(9.5rem, 34cqw, 15rem); --coin: clamp(2.4rem, 9cqw, 3.25rem);
+  position: relative; margin: 0; padding: 2.75rem clamp(1rem, 4cqw, 2rem) 1.5rem; container-type: inline-size;
+  background: var(--surface); border: 1px solid var(--line-soft); border-radius: 1.25rem; text-align: center;
 }
-/* Inside the ring, the amount, time and reason take the coin's place. */
+.demo-tag { position: absolute; top: 0.9rem; left: 1rem; padding: 0.1rem 0.6rem; border-radius: 99rem; background: var(--go-tint); color: var(--go-dark); font-size: 0.85rem; font-weight: 700; }
+.demo-track { position: relative; display: grid; grid-template-columns: var(--person) 1fr var(--box) 1fr var(--person); align-items: center; }
+.demo-person { position: relative; font-size: 0.9rem; font-weight: 700; color: var(--ink); }
+/* The labels hang below the icons, so the icons sit on the line. */
+.demo-person > span:last-child { position: absolute; top: calc(100% + 0.35rem); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.demo-avatar { display: grid; place-items: center; width: var(--person); aspect-ratio: 1; border-radius: 50%; background: var(--go-tint); border: 2px solid var(--go); }
+.demo-avatar svg { width: 60%; fill: var(--go-dark); }
+.demo-line { height: 2px; background: var(--line-soft); }
+.demo-box { position: relative; display: grid; place-items: center; width: var(--box); aspect-ratio: 1; z-index: 1; border-radius: 1rem; background: var(--room); color: var(--on-dark); box-shadow: inset 0 0 0 1px var(--room-line, transparent); }
+[data-theme='dark'] .demo-box { --room-line: #2f4c6e; }
+.demo-box .ring { width: 84%; }
+.demo-box .ring-text { line-height: 1.15; }
+.demo-box strong { font-size: clamp(0.95rem, 3.4cqw, 1.25rem); }
+.demo-time { font-size: clamp(1.25rem, 5cqw, 1.9rem); font-weight: 700; }
+.demo-box .reason { max-width: 7.5em; margin: 0.15rem auto 0; font-size: clamp(0.8rem, 2.8cqw, 1rem); text-wrap: balance; }
+.demo-box .time-left { transition-duration: 0.1s; }
+/* Doors: a bar on each side that slides away when it opens. */
+.demo-door { position: absolute; top: 12%; bottom: 12%; width: 5px; border-radius: 3px; background: var(--mint); transition: transform 0.5s, opacity 0.5s; }
+.demo-door.inner { left: -2.5px; }
+.demo-door.outer { right: -2.5px; }
+.demo-door.open { transform: scaleY(0); opacity: 0; }
+.coin {
+  --you: calc(var(--person) + (100% - 2 * var(--person) - var(--box)) / 4);
+  position: absolute; z-index: 0; top: 50%; left: var(--you); width: var(--coin); aspect-ratio: 1; display: grid; place-content: center;
+  border-radius: 50%; background: #fff1d6; color: #1d2a36; border: 3px solid #e0a13a; font-weight: 800; font-size: clamp(0.8rem, 3cqw, 1rem);
+  transform: translate(-50%, -50%); transition: left 1s ease-in-out, opacity 0.3s; animation: appear 0.4s;
+}
+.coin.entering, .coin.waiting { left: 50%; }
+.coin.entering { transition-duration: 2s, 0.3s; }
+/* Inside the airlock, the ring shows the payment instead. */
 .coin.waiting { opacity: 0; }
-.coin strong { font-size: var(--text-xl); }
-.coin.outside, .coin.cancel { transform: translate(calc(-50% - var(--far)), 50%); }
-.coin.confirm, .coin.timeout { transform: translate(calc(-50% + var(--far)), 50%); }
-.coin.entering { transition-duration: 2s; }
-.coin.cancel, .coin.confirm, .coin.timeout { transition-duration: 1.6s; transition-delay: 0.4s; }
+.coin.confirm, .coin.timeout { left: calc(100% - var(--you)); }
+.coin.cancel, .coin.confirm, .coin.timeout { transition-duration: 1.6s, 0.3s; transition-delay: 0.4s, 0s; }
 @keyframes appear { from { opacity: 0; } }
-figcaption { min-height: 2rem; margin: 1rem 0 0.75rem; font-size: var(--text-lg); font-weight: 700; line-height: 1.3; }
-.demo-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; }
-.demo-buttons button.stop { font-size: var(--text); }
-.demo .hint { margin: 0; }
+.demo figcaption { min-height: 2.7em; margin: 2.25rem auto 0.75rem; max-width: 26rem; font-size: var(--text-lg); font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.demo-controls { display: flex; justify-content: center; align-items: center; gap: 0.75rem; }
+.demo-dots { display: flex; gap: 0.25rem; }
+.demo-dots .dot { width: 1.75rem; min-height: 1.75rem; height: 1.75rem; padding: 0; display: grid; place-items: center; background: transparent; border: 0; border-radius: 50%; }
+.demo-dots .dot::before { content: ''; width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid var(--ink-soft); }
+.demo-dots .dot[aria-current='true']::before { background: var(--ink); border-color: var(--ink); }
+.demo-dots .dot:hover::before { border-color: var(--ink); }
+.demo-controls .demo-play { width: 2.25rem; min-height: 2.25rem; height: 2.25rem; padding: 0; display: grid; place-items: center; }
+.demo-play svg { width: 1rem; height: 1rem; fill: currentColor; }
+@media (max-width: 34rem) { .demo { --person: 2.5rem; --box: 8.75rem; --coin: 2.1rem; } }
 
 @media (max-width: 34rem) {
   .room li { grid-template-columns: 1fr; }
   .room li .ring { width: 6.5rem; }
   form > button { width: 100%; }
-  .demo-buttons button { flex: 1 1 auto; }
-  figcaption { min-height: 3.75rem; }
   .top .logo { height: 1.9rem; }
   /* Logo, pill, wallet and theme on the first line; the pages on the second. */
   .top-row { column-gap: 0.6rem; }
   nav { order: 1; flex: 1 1 100%; gap: 0; flex-wrap: wrap; }
   .pill { margin: 0 auto 0 0; padding: 0 0.5rem; font-size: 1rem; }
   /* A bigger ring, so the reason fits inside it. */
-  .stage .room { margin-inline: 18cqw; }
-  .stage::before, .stage::after { width: 18cqw; }
-  .coin { --far: 41cqw; width: 16cqw; }
-  .stage .room .ring { width: 56cqw; }
-  .inside { line-height: 1.1; }
-  .reason { max-width: 6.25rem; }
   .bar-actions { gap: 0.5rem; }
   .bar-button { padding: 0 0.6rem; }
   nav a { padding: 0 0.4rem; }
-  .inside { font-size: 1rem; }
-  .inside strong { font-size: var(--text); }
-  .demo-time { font-size: var(--text-lg); }
-  .coin { font-size: 1rem; border-width: 3px; }
-  .coin strong { font-size: var(--text-lg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gate, .room li, .inside, .coin.coin, .ring .time-left { transition: none; animation: none; }
+  .gate, .room li, .demo-door, .coin.coin, .ring .time-left { transition: none; animation: none; }
 }
 
 /* ---------- warning signs ---------- */
@@ -307,13 +312,3 @@ select { width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; border: 2px sol
 .room li.target { outline: 3px solid var(--mint); outline-offset: 0.75rem; border-radius: 0.25rem; }
 .address-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 button.copy { min-height: 2.75rem; padding: 0.35rem 0.9rem; font-size: 0.9rem; }
-.demo-play svg { width: 1rem; height: 1rem; fill: currentColor; }
-.demo-result { font-size: var(--text-xl); }
-/* Under the chamber, lined up with its left edge: which ending is playing, and pause. */
-.demo-controls { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
-.demo-dots { display: flex; gap: 0.25rem; }
-.demo-dots .dot { width: 1.75rem; min-height: 1.75rem; height: 1.75rem; padding: 0; display: grid; place-items: center; background: transparent; border: 0; border-radius: 50%; }
-.demo-dots .dot::before { content: ''; width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid var(--ink-soft); }
-.demo-dots .dot[aria-current='true']::before { background: var(--ink); border-color: var(--ink); }
-.demo-dots .dot:hover::before { border-color: var(--ink); }
-.demo-controls .demo-play { width: 2.25rem; min-height: 2.25rem; height: 2.25rem; padding: 0; display: grid; place-items: center; }

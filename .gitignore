@@ -7,3 +7,10 @@ test_snapshots/
 dist/
 # Watcher state: chat ids and the keeper key
 .state-*
+video/clips/
+video/out/
+video/build/
+video/public/seg/
+video/public/music.wav
+video/public/voice/
+video/public/mix.wav
